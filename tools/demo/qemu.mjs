@@ -21,41 +21,40 @@ export function args(elf, display) {
     '-serial', 'stdio', '-chardev', 'socket,id=intelligence,fd=3', '-serial', 'chardev:intelligence'];
 }
 
-// Begin with STX and end with NUL. Only a successful stream gets a final newline.
-// The guest executes complete lines and ignores an interrupted last line.
+// Translate NUL-delimited prompts to a stream of ordinary T0 input lines.
+// Keep interrupted fragments here so they cannot run or join the next reply.
 export async function serve(port, ask, shutdown) {
-  const prompt = Buffer.alloc(3000);
-  let count = 0;
+  let pending = '';
+  port.setEncoding('utf8');
   for await (const chunk of port) {
-    for (const byte of chunk) {
-      if (byte) {
-        if (count < prompt.length) prompt[count] = byte;
-        count++;
-        continue;
-      }
-      port.write('\x02');
-      let size = 0;
+    const prompts = (pending + chunk).split('\0');
+    pending = prompts.pop();
+    for (const text of prompts) {
       try {
         if (!ask) throw Error('ChatGPT is offline.');
-        if (!count || count > prompt.length) throw Error('Bad prompt length.');
-        const text = new TextDecoder('utf-8', {fatal:true}).decode(prompt.subarray(0, count));
         const signal = AbortSignal.any([shutdown, AbortSignal.timeout(120000)]);
+        let tail = '';
         for await (const delta of ask(text, signal)) {
-          size += Buffer.byteLength(delta);
-          if (size > 65535 || /[\x00\x02]/.test(delta)) throw Error('Invalid or oversized reply.');
-          port.write(delta);
+          const lines = (tail + delta).split('\n');
+          tail = lines.pop();
+          for (const line of lines) sendLine(port, line);
+          if (Buffer.byteLength(tail) > 65535) throw Error('T0 line too long.');
         }
-        if (!size) throw Error('Empty model reply.');
-        port.write('\n');
+        sendLine(port, tail);
       } catch (error) {
         if (shutdown.aborted) return;
         const reason = error.status ? 'ChatGPT HTTP ' + error.status : error.message;
         console.error('\r\nUART1: %s\r', reason);
       }
-      if (!port.destroyed) port.write('\0');
-      count = 0;
     }
   }
+}
+
+function sendLine(port, line) {
+  const source = line.trim();
+  if (!source || source.startsWith('\x60\x60\x60')) return;
+  if (Buffer.byteLength(source) > 65535 || source.includes('\0')) throw Error('Invalid T0 line.');
+  port.write(source + '\n');
 }
 
 export async function run({program, display}, elf, ask) {

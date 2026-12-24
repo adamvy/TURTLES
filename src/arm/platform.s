@@ -10,7 +10,7 @@ uart_getc:
     mov x1, #0x09000000
 full_uart_rx:
     ldr w2, [x1, #24]
-    tbnz x2, #4, full_uart_rx
+    tbnz x2, #4, uart_idle
     ldr w0, [x1]
     and x0, x0, #255
     ret

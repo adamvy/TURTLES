@@ -23,8 +23,8 @@ Credentials are stored in a private file under `$XDG_CONFIG_HOME/turtles/chatgpt
 QEMU boots the ELF directly on a Cortex-A53, `virt-9.2`, 512 MiB, no NIC or disk. Set `QEMU` to an absolute path to override `qemu-system-aarch64`. If the executable has no GTK, SDL or Cocoa display, install the GUI package for your OS. If QEMU cannot find `vgabios-ramfb.bin`, install the QEMU ROMs or SeaBIOS package.
 
 * UART0 uses the terminal. The QEMU window displays guest RAM at 0x47000000 via ramfb. Each row holds 320 XRGB8888 pixels. `fb 16711680 poke` writes red to the top-left pixel. Stores outside the framebuffer or at unaligned addresses are ignored.
-* UART1 connects to the launcher over an inherited socket. `ask` sends a UTF-8 prompt of 1–3000 bytes followed by NUL. The launcher writes STX (0x02), streamed T0 lines and NUL. A successful reply gets a final newline. If interrupted, prior lines remain effective and the unterminated line is dropped. Each definition must fit on one line. The host caps output at 65535 bytes.
-* The guest calls its existing evaluator on each newline. `ask` blocks until the stream ends or a T0 error returns control to the REPL. Treat model code like any other untrusted program. It can exhaust the guest heap or loop. Restart the launcher to reset.
+* UART1 connects to the launcher over an inherited socket. `ask` sends a UTF-8 prompt of 1–3000 bytes followed by NUL and returns immediately. The host handles requests in order and streams complete lines back as they arrive. It discards any unfinished tail on an interrupted request.
+* When no keyboard byte is ready, the same CPU polls UART1. Incoming lines run as T0, even without a prior `ask`. Each UART has its own input buffer. Both use the same stack, definitions and framebuffer. There's no preemption, so a long computation delays both inputs. Keep each generated definition on one line. Restart the launcher to reset.
 
 ## Verification
 

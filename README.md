@@ -23,7 +23,7 @@ The launcher installs its locked dependencies on first use and opens [ChatGPT si
 
 Keep the space after the opening quote. The first line draws a mint disc, the second reads back colour 9, and the third asks ChatGPT to draw. Type `turtle` to restore the boot image. Press Ctrl-C or close QEMU to exit.
 
-**Model output runs immediately in the guest.** Each `ask` uses your ChatGPT plan and sends the prompt plus the [T0 drawing vocabulary](tools/demo/guide.txt). UART1 streams T0 code back. Each complete line executes in the same REPL before the next line of input. A failed stream can leave a partial drawing. Generated programs can change definitions, issue requests, or hang the machine. Use trusted prompts. See the [launcher notes](tools/demo/README.md) for accounts, diagnostics and tests.
+**Model output runs immediately in the guest.** Each `ask` uses your ChatGPT plan and sends the prompt plus the [T0 drawing vocabulary](tools/demo/guide.txt). UART1 streams T0 code back. The console remains usable during inference. Each line runs in the shared T0 environment when the keyboard is idle. A failed stream can leave a partial drawing. Generated programs can change definitions, issue requests, or hang the machine. Use trusted prompts. See the [launcher notes](tools/demo/README.md) for accounts, diagnostics and tests.
 
 ![Turtles](turtles.png)
 

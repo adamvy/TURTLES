@@ -39,55 +39,68 @@ test('incomplete stream reports failure after delivering earlier deltas', async 
   await assert.rejects(stream.next(), /complete/);
 });
 
-test('QEMU console, UART1, synchronous evaluation and framebuffer reads', {timeout:15000}, async t => {
+test('QEMU polls two independent inputs and evaluates streaming T0', {timeout:15000}, async t => {
   const {elf} = build({demo:true});
   const {program, display} = machine(true);
   const child = spawn(program, args(elf, display), {cwd:dirname(elf), stdio:['pipe','pipe','inherit','pipe']});
   const stop = new AbortController();
   t.after(() => {stop.abort(); child.kill();});
-  const calls = [];
+  const [keyboard, consoleOut, , uart1] = child.stdio;
   let output = '';
+  consoleOut.setEncoding('utf8').on('data', chunk => {output += chunk;});
+  async function expect(text) {
+    while (!output.includes(text)) await once(consoleOut, 'data', {signal:t.signal});
+    output = output.slice(output.indexOf(text) + text.length);
+  }
+  await expect('t0> ');
+  keyboard.write('width print height print stride print\r');
+  await expect('\r\n320\r\n200\r\n1280\r\nt0> ');
+
+  // Neither port has to finish a line before the other can run.
+  uart1.write('12 3');
+  keyboard.write('4 5 + print\r100 ');
+  await expect('\r\n9\r\nt0> 100 ');
+  uart1.write(' * print\n');
+  await expect('36\r\n');
+  keyboard.write('1 + print\r');
+  await expect('\r\n101\r\nt0> ');
+
+  const calls = [];
+  let release;
+  const paused = new Promise(resolve => { release = resolve; });
   const client = {responses:{create: async function* (request) {
     calls.push(request);
     const delta = text => ({type:'response.output_text.delta', delta:text});
     if (request.input[0].content === 'abort') {
-      yield delta('1 cls\n0 cls');
+      yield delta('1 cls 222 print\n0 cls');
       return;
     }
-    if (request.input[0].content === 'error') {
-      yield delta('unknownWord\n2 cls\n');
-    } else {
-      yield delta('{ x y | x y 45 ');
-      yield delta('9 disc } ::dot\n160 100 dot\n160 100 point print\n');
-      // Wait for output before sending the final delta. Buffering the full
-      // response in either the guest or launcher would deadlock this test.
-      while (!output.includes('\r\n9\r\n')) await once(child.stdout, 'data', {signal:t.signal});
-      yield delta('3 4 + print');
-    }
+    yield delta('{ x y | x y 45 ');
+    yield delta('9 disc } ::dot\n160 100 dot\n160 100 point print\n');
+    await paused;
+    yield delta('321 print');
     yield {type:'response.completed'};
   }}};
-  const serving = serve(child.stdio[3], (q, signal) => generate(client, 'test', q, signal), stop.signal);
-  child.stdout.setEncoding('utf8').on('data', chunk => {output += chunk;});
-  async function command(line) {
-    output = '';
-    if (line) child.stdin.write(line + '\r');
-    while (!output.endsWith('t0> ')) await once(child.stdout, 'data', {signal: t.signal});
-    return output;
-  }
-  assert.doesNotMatch(await command(), /unavailable|HALTED/);
-  assert.match(await command('width print height print stride print'), /\r\n320\r\n200\r\n1280\r\n/);
-  await command('0 cls');
-  assert.match(await command('" Draw a disc" ask 160 100 point print'), /\r\n9\r\n7\r\n9\r\n/);
-  assert.equal(calls.length, 1);
+  const serving = serve(uart1, (q, signal) => generate(client, 'test', q, signal), stop.signal);
+  keyboard.write('0 cls " Draw a disc" ask 123 print\r');
+  await expect('\r\n123\r\nt0> ');
+  await expect('9\r\n');
   assert.equal(calls[0].input[0].content, 'Draw a disc');
   assert.equal(calls[0].store, false);
   assert.equal(calls[0].stream, true);
-  assert.match(await command('160 100 point print'), /\r\n9\r\n/);
-  assert.match(await command('50 50 dot 50 50 point print'), /\r\n9\r\n/);
-  assert.match(await command('" abort" ask 160 100 point print'), /\r\n1\r\n/);
-  assert.match(await command('" error" ask'), /Error/);
-  assert.match(await command('" retry" ask 0 0 point print'), /\r\n1\r\n/);
-  assert.match(await command('fb 16711680 poke 0 0 point print'), /\r\n16711680\r\n/);
+  keyboard.write('50 50 dot 50 50 point print\r');
+  await expect('\r\n9\r\nt0> ');
+  release();
+  await expect('321\r\n');
+  keyboard.write('" abort" ask\r');
+  await expect('222\r\n');
+  uart1.write('160 100 point print\n');
+  await expect('1\r\n');
+  uart1.write('unknownWord\n444 print\n');
+  await expect('Error');
+  await expect('444\r\n');
+  keyboard.write('fb 16711680 poke 0 0 point print\r');
+  await expect('\r\n16711680\r\nt0> ');
   child.kill();
   await serving;
 });

@@ -56,7 +56,7 @@ async function main() {
   const {elf} = build({demo:true});
   console.error('UART0 · type here    Display · 320 × 200    Exit · Ctrl-C');
   console.error('Try  0 cls 160 100 45 9 disc   or   turtle');
-  if (ask) console.error('Try  " Draw a planet" ask   (runs immediately in T0)');
+  if (ask) console.error('Try  " Draw a planet" ask   (keep typing while it draws)');
   else console.error('UART1 offline. Run ./demo to connect ChatGPT.');
   process.exitCode = await run(board, elf, ask);
 }

@@ -49,7 +49,8 @@ export function build({demo = false} = {}) {
   const primitives = demo ? {...baseWords, ...demoWords} : baseWords;
   const parts = ['boot', 'platform', 'values', 'primitives', 'core', 'numbers'];
   if (demo) parts.push('ramfb', 'display', 'intelligence');
-  const runtime = parts.map(name => read(`src/arm/${name}.s`)).join('\n.align 3\n');
+  const idle = demo ? 'uart1_poll' : 'full_uart_rx';
+  const runtime = `.equ uart_idle, ${idle}\n` + parts.map(name => read(`src/arm/${name}.s`)).join('\n.align 3\n');
   const prelude = read('src/t0.js').match(/scope\.eval\$\(`([\s\S]*?)`\);/)?.[1];
   if (!prelude) throw Error('T0 prelude not found in src/t0.js');
   const modules = Object.fromEntries(['parsers', 'jsparser', 'som'].map(name => [name, moduleSource(`src/${name}.js`)]));
