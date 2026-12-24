@@ -9,7 +9,7 @@ import {elf64} from './image.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = file => readFileSync(resolve(root, file), 'utf8');
-const primitives = {
+const baseWords = {
   '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', mod: 'mod', '^': 'pow', '%': 'percent',
   '=': 'equal', '!=': 'not_equal', '<': 'less', '<=': 'less_equal', '>': 'greater', '>=': 'greater_equal',
   '!': 'not', '&': 'and', '|': 'or', '&&': 'lazy_and', '||': 'lazy_or', if: 'if', ifelse: 'ifelse', while: 'while',
@@ -39,9 +39,17 @@ function moduleSource(file) {
   return sources.join('\n');
 }
 
-export function build() {
-  const runtime = ['boot', 'platform', 'values', 'primitives', 'core', 'numbers']
-    .map(name => read(`src/arm/${name}.s`)).join('\n.align 3\n');
+const demoWords = {
+  ramfbInit: 'ramfb_init', fb: 'fb', stride: 'stride', width: 'width', height: 'height',
+  pset: 'pset', point: 'point', poke: 'poke', rect: 'rect', disc: 'disc', line: 'line',
+  show: 'show', ask: 'ask',
+};
+
+export function build({demo = false} = {}) {
+  const primitives = demo ? {...baseWords, ...demoWords} : baseWords;
+  const parts = ['boot', 'platform', 'values', 'primitives', 'core', 'numbers'];
+  if (demo) parts.push('ramfb', 'display', 'intelligence');
+  const runtime = parts.map(name => read(`src/arm/${name}.s`)).join('\n.align 3\n');
   const prelude = read('src/t0.js').match(/scope\.eval\$\(`([\s\S]*?)`\);/)?.[1];
   if (!prelude) throw Error('T0 prelude not found in src/t0.js');
   const modules = Object.fromEntries(['parsers', 'jsparser', 'som'].map(name => [name, moduleSource(`src/${name}.js`)]));
@@ -50,7 +58,7 @@ export function build() {
   data += ' .quad 0, 0\n';
   Object.keys(primitives).forEach((name, i) => { data += string(`primitive_name_${i}`, name); });
   for (const [label, value] of Object.entries({str_empty: '', str_array_marker: '__arrayStart__',
-    js_eval_command: 'jsEval', som_eval_command: 'somEval', boot_prelude: prelude})) data += string(label, value);
+    js_eval_command: 'jsEval', som_eval_command: 'somEval', boot_prelude: demo ? prelude + '\n' + read('src/arm/demo.t0') : prelude})) data += string(label, value);
   for (const [name, source] of Object.entries(modules)) data += string(`module_${name}`, source);
   data += '.align 3\nembedded_modules:\n';
   for (const name of Object.keys(modules)) data += ` .quad module_name_${name}, module_${name}\n`;
@@ -59,10 +67,11 @@ export function build() {
   mkdirSync(resolve(root, 'build'), {recursive: true});
   const base = 0x40200000, {buffer, symbols} = assemble(`${runtime}\n${data}`, {base});
   if (base + buffer.length >= 0x40800000) throw Error('Image overlaps the T0 data stack');
-  const entry = symbols.get('_start'), stem = resolve(root, 'build/turtles');
+  const name = demo ? 'turtles-demo' : 'turtles';
+  const entry = symbols.get('_start'), stem = resolve(root, 'build', name);
   writeFileSync(`${stem}.bin`, buffer);
   writeFileSync(`${stem}.elf`, elf64(buffer, base, entry));
-  console.log(`Built build/turtles.elf and .bin (${buffer.length} ARM bytes)`);
+  console.log(`Built build/${name}.elf and .bin (${buffer.length} ARM bytes)`);
   return {base, entry, bytes: buffer.length, elf: `${stem}.elf`, bin: `${stem}.bin`};
 }
 

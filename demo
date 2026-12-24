@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+import {spawnSync} from 'node:child_process';
+import {readFileSync, existsSync, writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {build} from './src/arm/build.mjs';
+import {machine, run} from './tools/demo/qemu.mjs';
+
+const help = `Usage: ./demo [options]
+
+  --offline       Graphics and serial console without ChatGPT or npm downloads
+  --account NAME  Use a separate local account (default: default)
+  --login         Sign in again with this account
+  --logout        Revoke and clear this account's credentials, then exit
+  --models        List models available to this ChatGPT account, then exit
+  --model SLUG    Select a model (default: first listed)
+  --headless      Run without the QEMU window
+  --help          Show this message
+
+Requires Node.js 22+ and QEMU 9.2+ on macOS or Linux.
+Sign-in uses a local browser. Each ask uses your ChatGPT plan.
+The terminal is UART0. Close the QEMU window or press Ctrl-C to exit.`;
+
+function dependencies() {
+  const dir = fileURLToPath(new URL('./tools/demo/', import.meta.url));
+  const lock = readFileSync(dir + 'package-lock.json', 'utf8');
+  const stamp = dir + 'node_modules/.demo-lock';
+  if (existsSync(stamp) && readFileSync(stamp, 'utf8') === lock) return;
+  console.error('Installing the locked ChatGPT client dependencies…');
+  const result = spawnSync('npm', ['ci', '--ignore-scripts', '--no-fund', '--no-audit'], {cwd: dir, stdio: 'inherit'});
+  if (result.status !== 0) throw Error('npm ci failed. Check npm and your internet connection, or use ./demo --offline.');
+  writeFileSync(stamp, lock);
+}
+
+async function main() {
+  const {values} = parseArgs({options: {
+    offline: {type:'boolean'}, headless: {type:'boolean'}, login: {type:'boolean'},
+    logout: {type:'boolean'}, models: {type:'boolean'}, model: {type:'string'},
+    account: {type:'string', default:'default'}, help: {type:'boolean', short:'h'},
+  }});
+  if (values.help) return console.log(help);
+  if (Number(process.versions.node.split('.')[0]) < 22) throw Error('Install Node.js 22 or newer.');
+  if (!/^[a-zA-Z0-9_-]{1,48}$/.test(values.account) || values.account === '__proto__')
+    throw Error('Choose a simple account name, e.g. --account work.');
+  if ((values.offline && (values.model || values.models || values.login || values.logout)) ||
+      (values.logout && (values.models || values.login || values.model))) throw Error(help);
+  const launch = !values.logout && !values.models;
+  const board = launch && machine(values.headless);
+  let ask;
+  if (!values.offline) {
+    dependencies();
+    const {connect} = await import('./tools/demo/chatgpt.mjs');
+    ask = await connect(values);
+  }
+  if (!launch) return;
+  const {elf} = build({demo:true});
+  console.error('UART0 · type here    Display · 320 × 200    Exit · Ctrl-C');
+  console.error('Try  0 cls 160 100 45 9 disc   or   turtle');
+  if (ask) console.error('Try  " Draw a planet" ask   (runs immediately in T0)');
+  else console.error('UART1 offline. Run ./demo to connect ChatGPT.');
+  process.exitCode = await run(board, elf, ask);
+}
+
+main().catch(error => {
+  // Provider errors may include request/response data. Don't log objects or headers.
+  if (error.status) console.error('ChatGPT request failed (HTTP %s). Check plan access or run ./demo --login.', error.status);
+  else console.error(error.message);
+  process.exitCode = 1;
+});

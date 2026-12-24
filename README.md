@@ -3,6 +3,28 @@ TURTLES Ultra-Recursive Tool for Language EnvironmentS
 
 An experimental language creation system.
 
+## Local ARM demo
+
+On macOS or Linux, install Node.js 22 or newer with npm and QEMU 9.2+ with a graphical display. On macOS, use `brew install node qemu`. On Linux, look for `qemu-system-aarch64` with GTK or SDL support. From the repository root run
+
+```sh
+./demo
+```
+
+The launcher installs its locked dependencies on first use and opens [ChatGPT sign-in](https://developers.openai.com/siwc/token-sharing-open-source/) in your browser. Return to the terminal after authorizing plan usage. For graphics without sign-in or downloads, run `./demo --offline`.
+
+**Type in the launching terminal** (UART0). QEMU displays the 320 × 200 framebuffer in its own window. Try these lines at the T0 prompt.
+
+```text
+0 cls 160 100 45 9 disc
+160 100 point print
+" Draw a sunset over mountains" ask
+```
+
+Keep the space after the opening quote. The first line draws a mint disc, the second reads back colour 9, and the third asks ChatGPT to draw. Type `turtle` to restore the boot image. Press Ctrl-C or close QEMU to exit.
+
+**Model output runs immediately in the guest.** Each `ask` uses your ChatGPT plan and sends the prompt plus the [T0 drawing vocabulary](tools/demo/guide.txt). UART1 streams T0 code back. Each complete line executes in the same REPL before the next line of input. A failed stream can leave a partial drawing. Generated programs can change definitions, issue requests, or hang the machine. Use trusted prompts. See the [launcher notes](tools/demo/README.md) for accounts, diagnostics and tests.
+
 ![Turtles](turtles.png)
 
 [A Short Presentation on TURTLES](https://docs.google.com/presentation/d/1-irLTlLX8lQCXIby8AH4SC7q8lq6VhL9OTqDS79akxY/edit#slide=id.p)

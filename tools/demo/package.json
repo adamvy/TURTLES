@@ -1,0 +1,13 @@
+{
+  "name": "turtles-uart",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "openai": "6.49.0",
+    "proper-lockfile": "4.1.2"
+  }
+}
