@@ -115,11 +115,11 @@ colours:
 // Fast integer lines and discs keep T0 loops available for scene logic.
 // x5 ink. emit_pixel clips signed x0,y1 without touching x5..x16.
 emit_pixel:
-    cmp x0, #320
+    cmp x0, #fb_width
     b.hs emit_end
-    cmp x1, #200
+    cmp x1, #fb_height
     b.hs emit_end
-    mov x2, #320
+    mov x2, #fb_width
     madd x2, x1, x2, x0
     mov x3, #0x47000000
     str w5, [x3, x2, lsl #2]

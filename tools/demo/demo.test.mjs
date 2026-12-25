@@ -40,7 +40,7 @@ test('incomplete stream reports failure after delivering earlier deltas', async 
 });
 
 test('QEMU polls two independent inputs and evaluates streaming T0', {timeout:15000}, async t => {
-  const {elf} = build({demo:true});
+  const {elf} = build({demo:true, preload:false});
   const {program, display} = machine(true);
   const child = spawn(program, args(elf, display), {cwd:dirname(elf), stdio:['pipe','pipe','inherit','pipe']});
   const stop = new AbortController();
@@ -53,8 +53,6 @@ test('QEMU polls two independent inputs and evaluates streaming T0', {timeout:15
     output = output.slice(output.indexOf(text) + text.length);
   }
   await expect('t0> ');
-  keyboard.write('width print height print stride print\r');
-  await expect('\r\n320\r\n200\r\n1280\r\nt0> ');
 
   // Neither port has to finish a line before the other can run.
   uart1.write('12 3');
@@ -75,26 +73,28 @@ test('QEMU polls two independent inputs and evaluates streaming T0', {timeout:15
       yield delta('1 cls 222 print\n0 cls');
       return;
     }
-    yield delta('{ x y | x y 45 ');
-    yield delta('9 disc } ::dot\n160 100 dot\n160 100 point print\n');
+    // Build on a word from the console and make the result available mid-stream.
+    yield delta('{ n | n half ');
+    yield delta('2 / } compile ::quarter\nwidth half height half width quarter 9 disc\n');
+    yield delta('width half height half point print\n');
     await paused;
     yield delta('321 print');
     yield {type:'response.completed'};
   }}};
   const serving = serve(uart1, (q, signal) => generate(client, 'test', q, signal), stop.signal);
-  keyboard.write('0 cls " Draw a disc" ask 123 print\r');
+  keyboard.write('{ n | n 2 / } ::half \'compiler.t0 include &half compile drop 0 cls " Draw a disc" ask 123 print\r');
   await expect('\r\n123\r\nt0> ');
   await expect('9\r\n');
   assert.equal(calls[0].input[0].content, 'Draw a disc');
   assert.equal(calls[0].store, false);
   assert.equal(calls[0].stream, true);
-  keyboard.write('50 50 dot 50 50 point print\r');
+  keyboard.write('0 cls 50 50 80 quarter 9 disc 65 50 point print\r');
   await expect('\r\n9\r\nt0> ');
   release();
   await expect('321\r\n');
   keyboard.write('" abort" ask\r');
   await expect('222\r\n');
-  uart1.write('160 100 point print\n');
+  uart1.write('65 50 point print\n');
   await expect('1\r\n');
   uart1.write('unknownWord\n444 print\n');
   await expect('Error');

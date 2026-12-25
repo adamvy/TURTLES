@@ -8,7 +8,9 @@ import {machine, run} from './tools/demo/qemu.mjs';
 
 const help = `Usage: ./demo [options]
 
-  --offline       Graphics and serial console without ChatGPT or npm downloads
+  --offline       Skip ChatGPT and npm downloads
+  --monitor       Boot offline without loading compiler.t0
+  --afterglow     Boot the offline portrait animation, then return to T0
   --account NAME  Use a separate local account (default: default)
   --login         Sign in again with this account
   --logout        Revoke and clear this account's credentials, then exit
@@ -34,10 +36,12 @@ function dependencies() {
 
 async function main() {
   const {values} = parseArgs({options: {
-    offline: {type:'boolean'}, headless: {type:'boolean'}, login: {type:'boolean'},
+    offline: {type:'boolean'}, monitor: {type:'boolean'}, afterglow: {type:'boolean'}, headless: {type:'boolean'}, login: {type:'boolean'},
     logout: {type:'boolean'}, models: {type:'boolean'}, model: {type:'string'},
     account: {type:'string', default:'default'}, help: {type:'boolean', short:'h'},
   }});
+  if (values.monitor && values.afterglow) throw Error('Choose --monitor or --afterglow.');
+  if (values.afterglow || values.monitor) values.offline = true;
   if (values.help) return console.log(help);
   if (Number(process.versions.node.split('.')[0]) < 22) throw Error('Install Node.js 22 or newer.');
   if (!/^[a-zA-Z0-9_-]{1,48}$/.test(values.account) || values.account === '__proto__')
@@ -53,11 +57,13 @@ async function main() {
     ask = await connect(values);
   }
   if (!launch) return;
-  const {elf} = build({demo:true});
-  console.error('UART0 · type here    Display · 320 × 200    Exit · Ctrl-C');
-  console.error('Try  0 cls 160 100 45 9 disc   or   turtle');
+  const {elf} = build({demo:true, afterglow:values.afterglow, preload:!values.monitor});
+  console.error('UART0 · type here    Display · 180 × 360    Exit · Ctrl-C');
+  if (values.afterglow) console.error('Afterglow · 960 frames · At the prompt, try 802 afterglow or turtle');
+  else console.error('Try  0 cls 90 180 45 9 disc   or   turtle');
   if (ask) console.error('Try  " Draw a planet" ask   (keep typing while it draws)');
-  else console.error('UART1 offline. Run ./demo to connect ChatGPT.');
+  else if (values.monitor) console.error("Load the native compiler with  'compiler.t0 include");
+  else console.error('Provider offline. Try { x | x 2 * } compile ::twice 21 twice print');
   process.exitCode = await run(board, elf, ask);
 }
 

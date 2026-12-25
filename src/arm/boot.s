@@ -2,6 +2,7 @@ _start:
     mov x0, #0x40c00000
     mov sp, x0
     msr daifset, #15
+    mov x16, #0
     mov x22, #0x40800000
     mov x23, #0x41000000
     mov x24, #0x48000000
@@ -51,8 +52,7 @@ full_repl_recover:
     ldr x0, [x0]
     adr x1, compiler_scope
     str x0, [x1]
-    adr x0, compiler_builder
-    str xzr, [x0]
+    bl core_reset_builders
     adr x0, current_frame
     str xzr, [x0]
     adr x0, throw_pending
@@ -122,7 +122,7 @@ full_language_eval:
     bl t0_eval
     cmp x22, x19
     b.ls full_repl_check_throw
-    ldr x0, [x22, #-8]
+    mov x0, x16
     bl print_value
     bl newline
 full_repl_check_throw:

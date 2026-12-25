@@ -8,6 +8,14 @@ prim_binary:
     ldp x29, x30, [sp], #16
     ret
 prim_add:
+    mov x0, #0x40800008
+    cmp x22, x0
+    b.ls slow_add
+    sub x22, x22, #8
+    ldr x0, [x22, #-8]
+    add x16, x0, x16
+    ret
+slow_add:
     stp x29, x30, [sp, #-16]!
     bl prim_binary
     add x0, x0, x1
@@ -15,6 +23,14 @@ prim_add:
     ldp x29, x30, [sp], #16
     ret
 prim_sub:
+    mov x0, #0x40800008
+    cmp x22, x0
+    b.ls slow_sub
+    sub x22, x22, #8
+    ldr x0, [x22, #-8]
+    sub x16, x0, x16
+    ret
+slow_sub:
     stp x29, x30, [sp, #-16]!
     bl prim_binary
     sub x0, x0, x1
@@ -22,6 +38,14 @@ prim_sub:
     ldp x29, x30, [sp], #16
     ret
 prim_mul:
+    mov x0, #0x40800008
+    cmp x22, x0
+    b.ls slow_mul
+    sub x22, x22, #8
+    ldr x0, [x22, #-8]
+    mul x16, x0, x16
+    ret
+slow_mul:
     stp x29, x30, [sp, #-16]!
     bl prim_binary
     mul x0, x0, x1
@@ -29,6 +53,15 @@ prim_mul:
     ldp x29, x30, [sp], #16
     ret
 prim_div:
+    mov x0, #0x40800008
+    cmp x22, x0
+    b.ls slow_div
+    cbz x16, slow_div
+    sub x22, x22, #8
+    ldr x0, [x22, #-8]
+    sdiv x16, x0, x16
+    ret
+slow_div:
     stp x29, x30, [sp, #-16]!
     bl prim_binary
     cbz x1, full_division_zero
@@ -37,6 +70,16 @@ prim_div:
     ldp x29, x30, [sp], #16
     ret
 prim_mod:
+    mov x0, #0x40800008
+    cmp x22, x0
+    b.ls slow_mod
+    cbz x16, slow_mod
+    sub x22, x22, #8
+    ldr x0, [x22, #-8]
+    sdiv x1, x0, x16
+    msub x16, x1, x16, x0
+    ret
+slow_mod:
     stp x29, x30, [sp, #-16]!
     bl prim_binary
     cbz x1, full_division_zero
@@ -299,6 +342,7 @@ prim_pick:
     lsr x1, x1, #3
     cmp x0, x1
     b.hs full_pick_missing
+    str x16, [x22, #-8]
     sub x1, x22, #8
     lsl x0, x0, #3
     sub x1, x1, x0
@@ -317,6 +361,7 @@ prim_array_end:
     stp x19, x20, [sp, #-48]!
     stp x21, x25, [sp, #16]
     stp x29, x30, [sp, #32]
+    str x16, [x22, #-8]
     mov x19, x22
     mov x20, #0
 full_array_find_marker:
@@ -345,9 +390,8 @@ full_array_literal_copy:
     sub x20, x20, #1
     b full_array_literal_copy
 full_array_literal_done:
-    mov x22, x19
-    mov x0, x21
-    bl value_push
+    add x22, x19, #8
+    mov x16, x21
     ldp x29, x30, [sp, #32]
     ldp x21, x25, [sp, #16]
     ldp x19, x20, [sp], #48
@@ -621,6 +665,7 @@ prim_depth:
     ldp x29, x30, [sp], #16
     ret
 prim_clear:
+    mov x16, #0
     mov x22, #0x40800000
     ret
 prim_reset:

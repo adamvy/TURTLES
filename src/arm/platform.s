@@ -58,11 +58,15 @@ arena_alloc:
     mov x0, x23
     mov x23, x2
     ret
+// T0 ABI: x16 holds TOS, x22 is the logical next slot. One reserved
+// sentinel below the stack lets the last pop restore the empty TOS (0).
+// The image is directly assembled, with no linker veneers using x16.
 value_push:
     mov x1, #0x40880000
     cmp x22, x1
     b.hs fatal_stack
-    str x0, [x22]
+    str x16, [x22, #-8]
+    mov x16, x0
     add x22, x22, #8
     ret
 value_pop:
@@ -70,7 +74,8 @@ value_pop:
     cmp x22, x1
     b.ls full_pop_empty
     sub x22, x22, #8
-    ldr x0, [x22]
+    mov x0, x16
+    ldr x16, [x22, #-8]
     ret
 full_pop_empty:
     mov x0, #0

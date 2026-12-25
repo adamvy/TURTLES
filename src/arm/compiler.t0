@@ -1,0 +1,189 @@
+// Optional AArch64 compiler. A block's definition begins with its ops array.
+{ fn | fn fetch64 } ::ops
+{ fn | fn ops 16 + fetch64 } ::firstOp
+{ fn | fn ops 0 @ } ::handler
+{ fn | fn ops 24 + fetch64 } ::arity
+{ fn | fn ops 32 + fetch64 } ::entry
+{ | } entry :interpretEntry
+{ fn | fn entry interpretEntry != } ::compiled?
+
+// Tiny open-addressed dictionaries. Keys are aligned addresses. A missing
+// array cell reads as zero, so only hash collisions need another probe.
+{ table key let key 4 / 127 mod 2 * :i |
+  { | table i @ dup key != & } { | i 2 + :i } while i
+} ::compilerSlot
+{ key value table let table key compilerSlot :i |
+  key table i :@ value table i 1 + :@
+} ::register
+{ table key fallback | table table key compilerSlot 1 + @ fallback | } ::resolve
+
+[ ] :emitters
+[ ] :recipes
+{ sample emitter | sample handler [ emitter ] emitters register } ::onOp
+{ sample pops pushes emitter |
+  sample handler [ emitter pops pushes ] emitters register
+} ::inlineOp
+
+// x19 = pairs, x20 = definition, x21 = resume cell, x25 = lexical frame,
+// x26 = pending return flag, x27 = return address. x16 and x22 stay live.
+{ rd n |
+  3531603968 n 65536 mod 32 * + rd +           // movz rd,low
+  4070572032 n 65536 / 32 * + rd +             // movk rd,high,lsl #16
+} ::load32
+{ |
+  2432712770                                      // add x2,x2,#16
+  3 frameEntry load32
+  3592355936 2854093819 4181723795                // br x3; mov x27,x30; ldr x19,[x20,#16]
+} ::beginBody
+{ | 2853897214 3596551104 } ::endBody             // mov x30,x27; ret
+{ pc | 3531603989 pc 32 * + 3596551008 } ::resumeAt // movz x21,pc and ret x27
+{ | 4181721920 3019898944 3596551008 } ::checkReturn // ldr x0,[x26]; cbz x0,.+8; ret x27
+
+// Any ordinary instruction can run through its existing handler.
+{ body pc |
+  4181721697 pc 1024 * +                          // ldr x1,[x19]
+  4181722720 pc 1024 * +                          // ldr x0,[x19,#8]
+  3594453024                                      // blr x1
+  checkReturn
+} ::viaHandler
+[ &viaHandler ] :defaultOp
+{ body pc | emitters body pc @ defaultOp resolve } ::emitterFor
+
+// One unsigned range check covers a sequence of known stack effects.
+// If it fails, interpret from the start of the sequence, before any effects.
+{ pc low high |
+  12 1082130432 low 8 * + load32
+  3406561997                                      // sub x13,x22,x12
+  12 524288 high low + 8 * - load32
+  3943432639 1409286249                           // cmp x13,x12; b.ls .+12
+  pc resumeAt
+} ::checkRoom
+{ body start let start :end 0 :low 0 :high 0 :d 0 :op |
+  { | end body len < { | body end emitterFor :op op len 3 = } && } {
+    | d op 1 @ - :d
+    0 d - low > { | 0 d - :low } if
+    d op 2 @ + :d
+    d high > { | d :high } if
+    end 2 + :end
+  } while
+  start end = { | start 2 + } { | start low high checkRoom end } ifelse
+} ::checkRun
+
+{ | 4162814672 2432705238 } ::spill               // str x16,[x22,#-8]; add x22,x22,#8
+{ | 3506447062 4167008960 } ::popLeft             // sub x22,x22,#8; ldr x0,[x22,#-8]
+
+{ | 42 } handler :literalOp
+{ x | x } handler :readOp
+{ | dup } handler :callOp
+{ | 42 } 0 1 { body pc |
+  spill
+  4181722736 pc 1024 * +                          // ldr x16,[x19,#8]
+} inlineOp
+
+// A slot's high half counts parents. Emit the exact number of hops.
+{ emitSlot |
+  { body pc let body pc 1 + @ :arg arg 4294967296 mod :slot arg 4294967296 / :hops |
+    slot 4095 > hops 16 > | { | body pc viaHandler } {
+      | 2853766114                                // mov x2,x25
+      1 hops { i | 4181721154 } for               // ldr x2,[x2]
+      pc slot emitSlot ()
+    } ifelse
+  }
+} ::localOp
+{ x | x } 0 1 { pc slot |
+  spill
+  4181721168 slot 1024 * +                        // ldr x16,[x2]
+} localOp inlineOp
+{ x | :x } 1 0 { pc slot |
+  4177526864 slot 1024 * +                        // str x16,[x2]
+  3506447062 4167008976                           // sub x22,x22,#8; ldr x16,[x22,#-8]
+} localOp inlineOp
+
+{ sample operation |
+  sample 2 1 { body pc | pc operation () } inlineOp
+} ::binaryOp
+{ pc |
+  3036676208                                      // cbnz x16,.+12
+  pc resumeAt
+  popLeft
+} ::dividend
+{ | + } { pc | popLeft 2333081616 } binaryOp // add x16,x0,x16
+{ | - } { pc | popLeft 3406823440 } binaryOp // sub x16,x0,x16
+{ | * } { pc | popLeft 2601548816 } binaryOp // mul x16,x0,x16
+{ | / } { pc | pc dividend 2597325840 } binaryOp // sdiv x16,x0,x16
+{ | mod } { pc | pc dividend 2597325825 2601549872 } binaryOp // sdiv x1,x0,x16; msub x16,x1,x16,x0
+{ | @ } { pc |
+  popLeft
+  4181721089 3942711839 1409286274                // ldr x1,[x0]; cmp x16,x1; b.hs .+16
+  4181723136 4168120336 335544322 3531603984      // ldr x0,[x0,#16]; ldr x16,[x0,x16,lsl #3]; b .+8; mov x16,#0
+} binaryOp
+
+{ | < } { pc | popLeft 3943694367 2594154480 } binaryOp // cmp x0,x16; cset x16,lt
+{ | > } { pc | popLeft 3943694367 2594166768 } binaryOp // cmp x0,x16; cset x16,gt
+{ | = } { pc | popLeft 3943694367 2594117616 } binaryOp // cmp x0,x16; cset x16,eq
+{ | <= } { pc | popLeft 3943694367 2594162672 } binaryOp // cmp x0,x16; cset x16,le
+{ | >= } { pc | popLeft 3943694367 2594158576 } binaryOp // cmp x0,x16; cset x16,ge
+{ | != } { pc | popLeft 3943694367 2594113520 } binaryOp // cmp x0,x16; cset x16,ne
+
+// Compile a single block. The unsigned LDR offset addresses up to 4096 cells.
+{ fn let fn ops :body 0 :pc 0 :end |
+  body len 4096 > { | [ ] } {
+    | [ beginBody
+        { | pc body len < } {
+          | body pc checkRun :end
+          { | pc end < } {
+            | body pc body pc emitterFor 0 @ () pc 2 + :pc
+          } while
+        } while
+        endBody ]
+  } ifelse
+} ::compileBody
+// Bind to the definition and its current length. Appending via emit
+// invalidates a word recipe as well as the installed entry.
+{ fn recipe let fn ops len :size |
+  fn ops { target |
+    target target ops len size = { | recipe } { | &compileBody } ifelse ()
+  } recipes register
+} ::onWord
+{ fn | fn recipes fn ops &compileBody resolve () } ::machineCode
+{ fn let fn machineCode :code |
+  code len 65536 <= code len 0 > & { | code fn install } if
+  fn
+} ::compile
+
+// Only compileTree follows statically bound calls and nested definitions.
+// Track definitions per walk, even through already compiled parents.
+[ ] :children
+callOp { fn pc | fn ops pc 1 + @ } children register
+// The operand cell itself points to the nested definition, just like a
+// closure's first cell. No captured environment is needed to compile it.
+{ | { | } } handler { fn pc | fn firstOp pc 8 * + 8 + } children register
+{ :done fn seen let fn ops :body 0 :pc 0 :child |
+  seen body 0 resolve { | done<- } if
+  body 1 seen register
+  fn compiled? ! { | fn compile drop } if
+  { | pc body len < } {
+    | children body pc @ 0 resolve :child
+    child { | fn pc child () seen compileBranch } if
+    pc 2 + :pc
+  } while
+} ::compileBranch
+{ fn | fn [ ] compileBranch } ::compileTree
+
+// A counted implementation of the prelude's inclusive for. Its ordinary
+// T0 callback receives the index and may return through enclosing frames.
+preludeFor { fn |
+  [ beginBody
+    4181724979                                    // ldr x19,[x25,#24]
+    4181723937 3942711935 1409286221 3596551008   // ldr x1,[x25,#16]; cmp x19,x1; b.le .+8; ret x27
+    12 1082654712 load32
+    3943432927 1409286275 4177530675              // cmp x22,x12; b.lo .+16; str x19,[x25,#24]
+    0 resumeAt
+    4162814672 2432705238 2853372912              // str x16,[x22,#-8]; add x22,x22,#8; mov x16,x19
+    4181722912                                    // ldr x0,[x25,#8]
+    1 callOp load32
+    3594453024                                    // blr x1
+    checkReturn
+    2432697971 402653162                          // add x19,x19,#1; b .-88
+    endBody ]
+} onWord

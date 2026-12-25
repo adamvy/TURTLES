@@ -13,17 +13,23 @@ On macOS or Linux, install Node.js 22 or newer with npm and QEMU 9.2+ with a gra
 
 The launcher installs its locked dependencies on first use and opens [ChatGPT sign-in](https://developers.openai.com/siwc/token-sharing-open-source/) in your browser. Return to the terminal after authorizing plan usage. For graphics without sign-in or downloads, run `./demo --offline`.
 
-**Type in the launching terminal** (UART0). QEMU displays the 320 × 200 framebuffer in its own window. Try these lines at the T0 prompt.
+To boot the graphics monitor without loading the optional native compiler, run `./demo --monitor`. Enter `'compiler.t0 include` at any time to load it and compile words you already defined.
+
+Run `./demo --afterglow` for the silent 960-frame portrait demo. The guest compiles the scene blocks to AArch64 with `&afterglow compileTree`, targets 60 Hz and returns to the prompt. The 180 × 360 image maps to the PinePhone panel at exactly 4×. See [the T0 compiler](src/arm/compiler.t0) and [examples, calling convention and benchmarks](src/arm/COMPILER.md).
+
+**Type in the launching terminal** (UART0). QEMU displays the 180 × 360 framebuffer in its own window. Try these lines at the T0 prompt.
 
 ```text
-0 cls 160 100 45 9 disc
-160 100 point print
+{ x | x 2 * } compile ::twice
+21 twice print
+0 cls 90 180 45 9 disc
+90 180 point print
 " Draw a sunset over mountains" ask
 ```
 
-Keep the space after the opening quote. The first line draws a mint disc, the second reads back colour 9, and the third asks ChatGPT to draw. Type `turtle` to restore the boot image. Press Ctrl-C or close QEMU to exit.
+Keep the space after the opening quote. The compiled example prints 42. The graphics example draws a mint disc and reads back colour 9. The final line asks ChatGPT to draw. Type `turtle` to restore the boot image. Press Ctrl-C or close QEMU to exit.
 
-**Model output runs immediately in the guest.** Each `ask` uses your ChatGPT plan and sends the prompt plus the [T0 drawing vocabulary](tools/demo/guide.txt). UART1 streams T0 code back. The console remains usable during inference. Each line runs in the shared T0 environment when the keyboard is idle. A failed stream can leave a partial drawing. Generated programs can change definitions, issue requests, or hang the machine. Use trusted prompts. See the [launcher notes](tools/demo/README.md) for accounts, diagnostics and tests.
+**Model output runs immediately in the guest.** Each `ask` uses your ChatGPT plan and sends the prompt plus the [T0 drawing vocabulary](tools/demo/guide.txt). UART1 streams T0 code back. The console remains usable during inference. Each line runs in the shared T0 environment when the keyboard is idle. A failed stream can leave a partial drawing. Both UARTs can compile T0, inspect guest memory, install arbitrary ARM code, change definitions, issue requests or hang the machine. Use trusted prompts. See the [launcher notes](tools/demo/README.md) for accounts, diagnostics and tests.
 
 ![Turtles](turtles.png)
 

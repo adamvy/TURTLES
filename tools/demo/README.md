@@ -4,7 +4,9 @@ Run `./demo` from the repository root. This builds `build/turtles-demo.elf` with
 
 | Option | Purpose |
 | --- | --- |
-| `--offline` | Skip npm and ChatGPT. The terminal and graphics work normally. |
+| `--offline` | Skip npm and ChatGPT. The same compiler and graphics are available. |
+| `--monitor` | Start offline with the interpreter and graphics. Load the native compiler later using `'compiler.t0 include`. |
+| `--afterglow` | Boot the offline animation, then return to T0. See [compiler and playback](../../src/arm/COMPILER.md). |
 | `--headless` | Run without a GUI. Use `point print` to inspect pixels. |
 | `--models` | List models for the selected account and exit. |
 | `--model SLUG` | Select a model. The first visible model is the default. |
@@ -22,9 +24,9 @@ Credentials are stored in a private file under `$XDG_CONFIG_HOME/turtles/chatgpt
 
 QEMU boots the ELF directly on a Cortex-A53, `virt-9.2`, 512 MiB, no NIC or disk. Set `QEMU` to an absolute path to override `qemu-system-aarch64`. If the executable has no GTK, SDL or Cocoa display, install the GUI package for your OS. If QEMU cannot find `vgabios-ramfb.bin`, install the QEMU ROMs or SeaBIOS package.
 
-* UART0 uses the terminal. The QEMU window displays guest RAM at 0x47000000 via ramfb. Each row holds 320 XRGB8888 pixels. `fb 16711680 poke` writes red to the top-left pixel. Stores outside the framebuffer or at unaligned addresses are ignored.
+* UART0 uses the terminal. The QEMU window displays guest RAM at 0x47000000 via ramfb. Each row holds 180 XRGB8888 pixels. `fb 16711680 poke` writes red to the top-left pixel. Stores outside the framebuffer or at unaligned addresses are ignored.
 * UART1 connects to the launcher over an inherited socket. `ask` sends a UTF-8 prompt of 1–3000 bytes followed by NUL and returns immediately. The host handles requests in order and streams complete lines back as they arrive. It discards any unfinished tail on an interrupted request.
-* When no keyboard byte is ready, the same CPU polls UART1. Incoming lines run as T0, even without a prior `ask`. Each UART has its own input buffer. Both use the same stack, definitions and framebuffer. There's no preemption, so a long computation delays both inputs. Keep each generated definition on one line. Restart the launcher to reset.
+* When no keyboard byte is ready, the same CPU polls UART1. Incoming lines run as T0, even without a prior `ask`. Each UART has its own input buffer. Both use the same stack, definitions, framebuffer and native compiler. Both can read guest memory and install privileged AArch64 code. There's no preemption, so a long computation delays both inputs. Keep each generated definition on one line. Restart the launcher to reset.
 
 ## Verification
 

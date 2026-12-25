@@ -1,6 +1,6 @@
-// Guest-resident T0 compiler and linked-instruction VM.
-// Binding kinds: 1 native, 2 constant, 3 local, 4 named return, 5 compiler.
-// Local modes: 0 read, 1 write, 2 increment, 3 decrement.
+// Guest-resident T0 compiler and flat instruction VM.
+// A dictionary entry is a compile function and its captures, like scope[name]
+// in t0.js. Layout: previous, name, compile, handler, operand, defining scope.
 
 core_init:
     stp x19, x20, [sp, #-32]!
@@ -18,15 +18,14 @@ core_init:
     str x0, [x1]
     adr x1, current_frame
     str xzr, [x1]
-    adr x1, compiler_builder
-    str xzr, [x1]
+    bl core_reset_builders
+    adr x0, outer_builder
+    mov x1, #-1
+    str x1, [x0]
     adr x1, compiler_index
     str xzr, [x1]
     adr x1, compiler_input
     mov x0, #0
-    str x0, [x1]
-    adr x1, outer_builder
-    mov x0, #-1
     str x0, [x1]
     adr x1, throw_pending
     str xzr, [x1]
@@ -38,7 +37,7 @@ core_init_primitive_next:
     ldr x0, [x19]
     cbz x0, core_init_special_begin
     ldr x2, [x19, #8]
-    mov x1, #1
+    adr x1, core_compile_op
     mov x3, #0
     bl core_bind
     add x19, x19, #16
@@ -48,8 +47,8 @@ core_init_special_begin:
 core_init_special_next:
     ldr x0, [x19]
     cbz x0, core_init_done
-    ldr x2, [x19, #8]
-    mov x1, #5
+    ldr x1, [x19, #8]
+    mov x2, #0
     mov x3, #0
     bl core_bind
     add x19, x19, #16
@@ -60,7 +59,7 @@ core_init_done:
     ret
 
 // Add a binding at the current compiler scope. Rebinding keeps already
-// compiled instructions intact. x0 name,x1 kind,x2 argument1,x3 argument2.
+// compiled instructions intact. x0 name, x1 compile, x2 handler, x3 operand.
 core_bind:
     stp x19, x20, [sp, #-64]!
     stp x21, x25, [sp, #16]
@@ -86,28 +85,26 @@ core_bind:
     ldp x19, x20, [sp], #64
     ret
 
+// :name emits a literal. ::name also binds &name to the same literal,
+// and makes name itself compile a call.
 core_define:
-    stp x19, x20, [sp, #-48]!
-    stp x21, x30, [sp, #16]
+    cbz x2, core_define_literal
+    stp x19, x30, [sp, #-16]!
+    mov x3, x1
+    adr x1, core_compile_call
+    adr x2, core_op_call
+    bl core_bind
     mov x19, x0
-    mov x20, x1
-    mov x21, x2
-    mov x1, #2
-    mov x2, x20
-    mov x3, x21
-    bl core_bind
-    cbz x21, core_define_done
     adr x0, core_str_ampersand
-    mov x1, x19
+    ldr x1, [x19, #8]
     bl string_concat
-    mov x1, #2
-    mov x2, x20
-    mov x3, #0
-    bl core_bind
-core_define_done:
-    ldp x21, x30, [sp, #16]
-    ldp x19, x20, [sp], #48
-    ret
+    ldr x1, [x19, #32]
+    ldp x19, x30, [sp], #16
+core_define_literal:
+    mov x3, x1
+    adr x1, core_compile_op
+    adr x2, core_op_literal
+    b core_bind
 
 core_lookup:
     stp x19, x20, [sp, #-48]!
@@ -377,99 +374,160 @@ core_eval_done:
     ldp x19, x20, [sp], #64
     ret
 
-core_emit:
-    stp x19, x20, [sp, #-64]!
-    stp x21, x25, [sp, #16]
-    stp x26, x30, [sp, #32]
-    mov x19, x0
-    mov x20, x1
-    mov x21, x2
-    mov x0, #32
-    bl arena_alloc
-    mov x25, x0
-    str x19, [x25]
-    str x20, [x25, #8]
-    str x21, [x25, #16]
-    str xzr, [x25, #24]
+// The native stack grows down from 0x40c00000. The compiler stack grows
+// up from there to the arena. A definition starts with a T0 array of pairs.
+// While open, +24 and +48 save the previous stack pointer and builder.
+// The destination can differ from the innermost builder during i[ ... ].
+core_reset_builders:
     adr x0, compiler_builder
-    ldr x26, [x0]
-    cbz x26, core_emit_immediate
-    ldr x0, [x26, #8]
-    cbz x0, core_emit_first
-    str x25, [x0, #24]
-    b core_emit_tail
-core_emit_first:
-    str x25, [x26]
-    // A later `emit` can append the first instruction after a closure has
-    // already captured this builder. Keep that template's head live.
-    ldr x0, [x26, #16]
-    cbz x0, core_emit_tail
-    str x25, [x0]
-core_emit_tail:
-    str x25, [x26, #8]
-    b core_emit_done
-core_emit_immediate:
-    adr x0, throw_pending
-    ldr x0, [x0]
-    cbnz x0, core_emit_done
-    mov x0, x25
-    bl core_execute_one
-core_emit_done:
-    mov x0, x25
-    ldp x26, x30, [sp, #32]
-    ldp x21, x25, [sp, #16]
-    ldp x19, x20, [sp], #64
+    str xzr, [x0]
+    adr x0, compiler_stack
+    mov x1, #0x40c00000
+    stp x1, xzr, [x0]
     ret
 
-core_execute_one:
-    ldr x1, [x0]
-    br x1
-
-execute_code:
+// x0 = optional source span size. Switch tables use the same builder.
+core_begin:
     stp x19, x30, [sp, #-16]!
     mov x19, x0
-core_execute_next:
-    cbz x19, core_execute_done
-    adr x0, throw_pending
-    ldr x0, [x0]
-    cbnz x0, core_execute_done
-    mov x0, x19
-    bl core_execute_one
-    ldr x19, [x19, #24]
-    b core_execute_next
-core_execute_done:
+    add x0, x0, #56
+    bl arena_alloc
+    add x0, x0, x19
+    adr x1, compiler_stack
+    ldp x2, x3, [x1]
+    stp xzr, xzr, [x0]
+    stp x2, x2, [x0, #16]
+    str x3, [x0, #48]
+    str x0, [x1, #8]
+    adr x1, compiler_builder
+    str x0, [x1]
     ldp x19, x30, [sp], #16
     ret
 
+core_rewind:
+    ldr x1, [x0, #24]
+    ldr x2, [x0, #48]
+    adr x3, compiler_stack
+    stp x1, x2, [x3]
+    ret
+
+// Freeze the scratch slice once. An outer emit may already have moved
+// the array to the arena while a nested block was under construction.
+core_finish:
+    stp x19, x30, [sp, #-16]!
+    bl core_rewind
+    mov x19, x0
+    ldr x1, [x19, #8]
+    cbnz x1, core_finished
+    ldr x0, [x19]
+    cbz x0, core_empty_body
+    str x0, [x19, #8]
+    lsl x0, x0, #3
+    bl arena_alloc
+    ldr x1, [x19, #16]
+    str x0, [x19, #16]
+    ldr x2, [x19]
+core_copy_ops:
+    ldp x3, x4, [x1], #16
+    stp x3, x4, [x0], #16
+    subs x2, x2, #2
+    b.ne core_copy_ops
+    b core_finished
+core_empty_body:
+    str xzr, [x19, #16]
+core_finished:
+    adr x1, interpret
+    str x1, [x19, #32]
+    mov x0, x19
+    ldp x19, x30, [sp], #16
+    ret
+
+// x0 handler, x1 operand. The immediate sink simply calls the handler.
+core_emit:
+    adr x2, compiler_builder
+    ldr x2, [x2]
+    cbz x2, core_emit_immediate
+    adr x3, compiler_stack
+    ldp x4, x5, [x3]
+    cmp x2, x5
+    b.ne core_emit_array
+    ldp x5, x6, [x2]
+    cbnz x6, core_emit_array
+    mov x6, #0x41000000
+    cmp x4, x6
+    b.hs core_emit_array       // spill a large body into the arena
+    stp x0, x1, [x4], #16
+    str x4, [x3]
+    add x5, x5, #2
+    str x5, [x2]
+    ret
+core_emit_immediate:
+    adr x2, throw_pending
+    ldr x2, [x2]
+    cbnz x2, core_emit_skip
+    mov x2, x0
+    mov x0, x1
+    br x2
+core_emit_skip:
+    ret
+
+// Late emit and out-of-order emit use normal array growth. The definition
+// stays fixed, so every closure sees the append and loses its cached entry.
+core_emit_array:
+    stp x0, x1, [sp, #-32]!
+    stp x19, x30, [sp, #16]
+    mov x0, x2
+    ldr x19, [x0]
+    add x1, x19, #1
+    bl array_ensure
+    ldr x1, [x0, #16]
+    add x1, x1, x19, lsl #3
+    ldp x2, x3, [sp]
+    stp x2, x3, [x1]
+    adr x1, interpret
+    str x1, [x0, #32]
+    ldp x19, x30, [sp, #16]
+    add sp, sp, #32
+    ret
+
+// x0 closure, x1 shared definition. All entries return to the same caller.
 runtime_call:
     mov x17, sp
     sub x17, x17, #128
     movz x18, #0x40a0, lsl #16
     cmp x17, x18
     b.lo fatal_native
+    ldr x1, [x0]
+    ldr x2, [x1, #32]
+    br x2
+interpret:
+    mov x2, #0
+// Native code can enter with a body in x2 and reuse the normal frame.
+// x21 is the cell at which to resume interpretation when the body returns.
+enter_frame:
     stp x19, x20, [sp, #-80]!
     stp x21, x25, [sp, #16]
     stp x26, x27, [sp, #32]
     stp x28, x30, [sp, #48]
-    mov x19, x0
-    ldr x20, [x19]
-    ldr x21, [x20, #16]
+    mov x19, x2
+    mov x20, x1
+    ldr x27, [x0, #8]
+    ldr x21, [x20, #40]
     add x0, x21, #1
     lsl x0, x0, #3
     bl arena_alloc
     mov x25, x0
-    ldr x0, [x19, #8]
-    str x0, [x25]
-    mov x26, #1
-    mov x0, #0
+    str x27, [x25]
+    // Arguments are initialized by the pop loop. Only zero extra slots.
+    ldr x27, [x20, #24]
+    add x26, x27, #1
 core_call_initialize:
     cmp x26, x21
     b.hi core_call_parameters
-    str x0, [x25, x26, lsl #3]
+    str xzr, [x25, x26, lsl #3]
     add x26, x26, #1
     b core_call_initialize
 core_call_parameters:
-    ldr x27, [x20, #8]
     mov x26, #1
 core_call_parameter_next:
     cmp x26, x27
@@ -482,14 +540,35 @@ core_call_execute:
     adr x0, current_frame
     ldr x28, [x0]
     str x25, [x0]
+    // Only reload the array at its old end. An eval in this very block
+    // can append instructions and move the backing store while we run.
+    adr x26, throw_pending
+    mov x21, #0
+    cbz x19, core_resume
+    ldr x21, [x20]
+    blr x19
+    ldr x0, [x26]
+    cbnz x0, core_call_throw
+core_resume:
     ldr x0, [x20]
-    bl execute_code
-    adr x0, throw_pending
-    ldr x0, [x0]
-    cbz x0, core_call_restore
+    cmp x21, x0
+    b.hs core_call_restore
+    ldr x25, [x20, #16]
+    add x19, x25, x21, lsl #3
+    mov x21, x0
+    add x25, x25, x21, lsl #3
+core_execute_next:
+    ldp x1, x0, [x19], #16
+    blr x1
+    ldr x0, [x26]
+    cbnz x0, core_call_throw
+    cmp x19, x25
+    b.lo core_execute_next
+    b core_resume
+core_call_throw:
     adr x0, throw_value
     ldr x0, [x0]
-    ldr x1, [x20, #24]
+    ldr x1, [x20, #48]
     bl string_equal
     cbz x0, core_call_restore
     adr x0, throw_pending
@@ -503,16 +582,18 @@ core_call_restore:
     ldp x19, x20, [sp], #80
     ret
 
-core_op_native:
-    ldr x1, [x0, #8]
-    br x1
+core_op_call:
+    // Equivalent to pushing this closure followed by ordinary ().
+    mov x1, #0x40880000
+    cmp x22, x1
+    b.hs fatal_stack
+    b runtime_call
 core_op_literal:
-    ldr x0, [x0, #8]
     b value_push
 core_op_closure:
     stp x19, x20, [sp, #-32]!
     stp x29, x30, [sp, #16]
-    ldr x19, [x0, #8]
+    mov x19, x0
     adr x0, current_frame
     ldr x20, [x0]
     mov x0, #16
@@ -524,10 +605,15 @@ core_op_closure:
     ldp x19, x20, [sp], #32
     ret
 core_op_define:
+    mov x1, #0
+    b core_define_value
+core_op_define_call:
+    mov x1, #1
+core_define_value:
     stp x19, x20, [sp, #-32]!
     stp x29, x30, [sp, #16]
-    ldr x19, [x0, #8]
-    ldr x20, [x0, #16]
+    mov x19, x0
+    mov x20, x1
     bl value_pop
     mov x1, x0
     mov x0, x19
@@ -539,7 +625,7 @@ core_op_define:
 core_op_method:
     stp x19, x20, [sp, #-32]!
     stp x29, x30, [sp, #16]
-    ldr x20, [x0, #8]
+    mov x20, x0
     bl value_pop
     mov x19, x0
     bl value_push
@@ -551,7 +637,6 @@ core_op_method:
     ldp x19, x20, [sp], #32
     ret
 core_op_throw:
-    ldr x0, [x0, #8]
     adr x1, throw_value
     str x0, [x1]
     adr x1, throw_pending
@@ -572,8 +657,9 @@ core_op_ip:
     ret
 
 core_local_address:
-    ldr x1, [x0, #8]
-    ldr x2, [x0, #16]
+    // Low 32 bits are the slot, high 32 bits the lexical depth.
+    and x1, x0, #0xffffffff
+    lsr x2, x0, #32
     adr x0, current_frame
     ldr x0, [x0]
 core_local_parent:
@@ -630,13 +716,10 @@ core_dynamic_lookup:
     str x19, [x0]
     ldp x19, x30, [sp], #16
     ret
-core_op_dynamic:
-    ldr x0, [x0, #8]
-    b core_dynamic_lookup
 core_op_scope_lookup:
     stp x19, x20, [sp, #-32]!
     stp x29, x30, [sp, #16]
-    ldr x19, [x0, #8]
+    mov x19, x0
     bl value_pop
     adr x1, compiler_scope
     ldr x20, [x1]
@@ -652,73 +735,60 @@ core_op_scope_lookup:
     ldp x19, x20, [sp], #32
     ret
 
+// Invoke the binding's compiler with the binding itself in x0.
 core_compile_entry:
-    stp x19, x20, [sp, #-64]!
-    stp x21, x25, [sp, #16]
-    stp x26, x30, [sp, #32]
-    mov x19, x0
-    ldr x0, [x19, #16]
-    cmp x0, #1
-    b.eq core_compile_native
-    cmp x0, #2
-    b.eq core_compile_constant
-    cmp x0, #3
-    b.eq core_compile_local
-    cmp x0, #4
-    b.eq core_compile_named_return
-    cmp x0, #5
-    b.eq core_compile_special
-    b core_error_binding
-core_compile_native:
-    adr x0, core_op_native
-    ldr x1, [x19, #24]
-    mov x2, #0
-    bl core_emit
-    b core_compile_entry_done
-core_compile_constant:
-    adr x0, core_op_literal
-    ldr x1, [x19, #24]
-    mov x2, #0
-    bl core_emit
-    ldr x0, [x19, #32]
-    cbz x0, core_compile_entry_done
-    adr x0, core_str_call
-    bl compile_symbol
-    b core_compile_entry_done
+    ldr x1, [x0, #16]
+    br x1
+
+// Primitives, literals and named returns each emit a fixed instruction.
+core_compile_op:
+    ldp x0, x1, [x0, #24]
+    b core_emit
+
 core_compile_local:
-    adr x0, compiler_scope
-    ldr x20, [x0]
-    ldr x25, [x19, #40]
-    mov x21, #0
-core_compile_local_depth:
-    cmp x20, x25
-    b.eq core_compile_local_found
-    cbz x20, core_error_frame
-    ldr x20, [x20]
-    add x21, x21, #1
-    b core_compile_local_depth
-core_compile_local_found:
-    ldr x0, [x19, #32]
-    adr x1, core_local_handlers
-    ldr x0, [x1, x0, lsl #3]
-    ldr x1, [x19, #24]
-    mov x2, x21
-    bl core_emit
-    b core_compile_entry_done
-core_compile_named_return:
-    adr x0, core_op_throw
-    ldr x1, [x19, #24]
+    adr x3, compiler_scope
+    ldr x3, [x3]
+    ldr x4, [x0, #40]
     mov x2, #0
+core_compile_local_depth:
+    cmp x3, x4
+    b.eq core_compile_slot
+    cbz x3, core_error_frame
+    ldr x3, [x3]
+    add x2, x2, #1
+    b core_compile_local_depth
+core_compile_slot:
+    ldp x0, x1, [x0, #24]
+    add x1, x1, x2, lsl #32
+    b core_emit
+
+core_compile_call:
+    // Only fuse in a block, and only when () still means prim_call.
+    stp x19, x30, [sp, #-16]!
+    mov x19, x0
+    adr x0, compiler_builder
+    ldr x0, [x0]
+    cbz x0, core_compile_call_expanded
+    adr x0, core_str_call
+    bl core_lookup
+    cbz x0, core_compile_call_expanded
+    ldp x1, x2, [x0, #16]
+    adr x3, core_compile_op
+    cmp x1, x3
+    b.ne core_compile_call_expanded
+    adr x3, prim_call
+    cmp x2, x3
+    b.ne core_compile_call_expanded
+    mov x0, x19
+    ldp x19, x30, [sp], #16
+    b core_compile_op
+core_compile_call_expanded:
+    adr x0, core_op_literal
+    ldr x1, [x19, #32]
     bl core_emit
-    b core_compile_entry_done
-core_compile_special:
-    ldr x0, [x19, #24]
-    blr x0
-core_compile_entry_done:
-    ldp x26, x30, [sp, #32]
-    ldp x21, x25, [sp, #16]
-    ldp x19, x20, [sp], #64
-    ret
+    adr x0, core_str_call
+    ldp x19, x30, [sp], #16
+    b compile_symbol
 
 compile_symbol:
     mov x17, sp
@@ -759,9 +829,8 @@ core_symbol_negative:
 core_symbol_quote:
     cmp x21, #39
     b.eq core_symbol_quoted_name
-    adr x0, core_op_dynamic
+    adr x0, core_dynamic_lookup
     mov x1, x19
-    mov x2, #0
     bl core_emit
     b core_symbol_done
 core_symbol_method:
@@ -771,7 +840,6 @@ core_symbol_method:
     bl core_slice
     mov x1, x0
     adr x0, core_op_method
-    mov x2, #0
     bl core_emit
     adr x0, core_str_call
     bl compile_symbol
@@ -779,22 +847,21 @@ core_symbol_method:
     bl compile_symbol
     b core_symbol_done
 core_symbol_definition:
-    mov x25, #0
+    adr x25, core_op_define
     mov x1, #1
     cmp x20, #2
     b.lo core_symbol_definition_slice
     ldrb w0, [x19, #9]
     cmp x0, #58
     b.ne core_symbol_definition_slice
-    mov x25, #1
+    adr x25, core_op_define_call
     mov x1, #2
 core_symbol_definition_slice:
     mov x0, x19
     mov x2, x20
     bl core_slice
     mov x1, x0
-    adr x0, core_op_define
-    mov x2, x25
+    mov x0, x25
     bl core_emit
     b core_symbol_done
 core_symbol_name:
@@ -816,7 +883,6 @@ core_symbol_number:
 core_symbol_literal:
     mov x1, x0
     adr x0, core_op_literal
-    mov x2, #0
     bl core_emit
 core_symbol_done:
     ldp x26, x30, [sp, #32]
@@ -830,30 +896,30 @@ core_define_local:
     stp x29, x30, [sp, #16]
     mov x19, x0
     mov x20, x1
-    mov x1, #3
-    mov x2, x20
-    mov x3, #0
+    adr x1, core_compile_local
+    adr x2, core_op_local_read
+    mov x3, x20
     bl core_bind
     adr x0, core_str_colon
     mov x1, x19
     bl string_concat
-    mov x1, #3
-    mov x2, x20
-    mov x3, #1
+    adr x1, core_compile_local
+    adr x2, core_op_local_write
+    mov x3, x20
     bl core_bind
     mov x0, x19
     adr x1, core_str_increment
     bl string_concat
-    mov x1, #3
-    mov x2, x20
-    mov x3, #2
+    adr x1, core_compile_local
+    adr x2, core_op_local_increment
+    mov x3, x20
     bl core_bind
     mov x0, x19
     adr x1, core_str_decrement
     bl string_concat
-    mov x1, #3
-    mov x2, x20
-    mov x3, #3
+    adr x1, core_compile_local
+    adr x2, core_op_local_decrement
+    mov x3, x20
     bl core_bind
     ldp x29, x30, [sp, #16]
     ldp x19, x20, [sp], #32
@@ -888,14 +954,9 @@ core_compile_block:
     str x0, [x21, #24]
     adr x0, compiler_scope
     str x21, [x0]
-    mov x0, #24
-    bl arena_alloc
+    mov x0, #source_bytes
+    bl core_begin
     mov x25, x0
-    str xzr, [x25]
-    str xzr, [x25, #8]
-    str xzr, [x25, #16]
-    adr x0, compiler_builder
-    str x25, [x0]
     mov x26, #0
     mov x27, #0
     str xzr, [sp, #96]
@@ -924,9 +985,9 @@ core_block_check_let:
     str x0, [sp, #72]
     adr x1, core_str_return_suffix
     bl string_concat
-    mov x1, #4
-    ldr x2, [sp, #72]
-    mov x3, #0
+    adr x1, core_compile_op
+    adr x2, core_op_throw
+    ldr x3, [sp, #72]
     bl core_bind
     b core_block_parameter_next
 core_block_parameter_add:
@@ -1005,41 +1066,33 @@ core_block_body_compile:
     ldr x0, [x0]
     cbnz x0, core_block_aborted
     b core_block_body_next
-core_block_complete:
-    adr x0, compiler_input
-    ldr x0, [x0]
-    ldr x1, [sp, #64]
-    adr x2, compiler_token_start
-    ldr x2, [x2]
-    add x2, x2, #1
-    bl core_slice
-    str x0, [sp, #88]
-    mov x0, #48
-    bl arena_alloc
-    ldr x1, [x25]
-    str x1, [x0]
-    str x27, [x0, #8]
-    str x28, [x0, #16]
-    ldr x1, [sp, #72]
-    str x1, [x0, #24]
-    ldr x1, [sp, #88]
-    str x1, [x0, #32]
-    str x21, [x0, #40]
-    str x0, [x25, #16]
-    mov x26, x0
-    adr x0, compiler_index
-    ldr x0, [x0]
-    str x0, [x19, #24]
-    adr x0, compiler_scope
-    str x19, [x0]
-    adr x0, compiler_builder
-    str x20, [x0]
-    adr x0, core_op_closure
-    mov x1, x26
-    mov x2, #0
-    bl core_emit
-    b core_block_done
 core_block_aborted:
+    mov x0, x25
+    bl core_rewind
+    mov x25, #0
+    b core_block_restore
+core_block_complete:
+    mov x0, x25
+    bl core_finish
+    // Debug images keep a byte span into immutable source immediately before
+    // the definition. No per-closure copies or changes to execution offsets.
+    mov x1, #source_bytes
+    cbz x1, core_block_fields
+    adr x1, compiler_input
+    ldr x1, [x1]
+    ldr x2, [sp, #64]
+    add x1, x1, #8
+    add x1, x1, x2
+    adr x3, compiler_token_start
+    ldr x3, [x3]
+    add x3, x3, #1
+    sub x3, x3, x2
+    stp x1, x3, [x0, #-16]
+core_block_fields:
+    str x27, [x25, #24]
+    ldr x1, [sp, #72]
+    stp x28, x1, [x25, #40]
+core_block_restore:
     adr x0, compiler_index
     ldr x0, [x0]
     str x0, [x19, #24]
@@ -1047,6 +1100,10 @@ core_block_aborted:
     str x19, [x0]
     adr x0, compiler_builder
     str x20, [x0]
+    cbz x25, core_block_done
+    adr x0, core_op_closure
+    mov x1, x25
+    bl core_emit
 core_block_done:
     ldp x28, x30, [sp, #48]
     ldp x26, x27, [sp, #32]
@@ -1057,23 +1114,19 @@ core_block_done:
 core_compile_input:
     adr x0, core_op_input
     mov x1, #0
-    mov x2, #0
     b core_emit
 core_compile_ip:
     adr x0, core_op_ip
     mov x1, #0
-    mov x2, #0
     b core_emit
 core_compile_return:
     adr x0, core_op_throw
     adr x1, core_str_empty
-    mov x2, #0
     b core_emit
 core_compile_scope_lookup:
     adr x0, compiler_scope
     ldr x1, [x0]
     adr x0, core_op_scope_lookup
-    mov x2, #0
     b core_emit
 
 // Parsing and translation run in guest T0 (`jsCompile`). Emit generated T0
@@ -1182,7 +1235,6 @@ core_compile_string:
     bl core_read_until
     mov x1, x0
     adr x0, core_op_literal
-    mov x2, #0
     bl core_emit
     ldp x29, x30, [sp], #16
     ret
@@ -1211,7 +1263,6 @@ core_compile_emit:
     bl value_pop
     mov x1, x0
     adr x0, core_op_literal
-    mov x2, #0
     bl core_emit
     adr x0, compiler_builder
     str x19, [x0]
@@ -1240,132 +1291,112 @@ core_block_comment_next:
     ldp x29, x30, [sp], #16
     ret
 
-// Switch options retain one node per upstream JS closure. Compile-time keys
-// execute exactly one node, including multi-node auto-call/name expansion.
+// Like JS, collect the options first, then evaluate each key once.
+// The array alternates keys and actions. Keep the last op as the default.
 core_compile_string_switch:
     adr x2, string_equal
     b core_compile_switch_with
 core_compile_switch:
     adr x2, value_equal
 core_compile_switch_with:
-    stp x19, x20, [sp, #-96]!
+    stp x19, x20, [sp, #-48]!
     stp x21, x25, [sp, #16]
-    stp x26, x27, [sp, #32]
-    stp x28, x30, [sp, #48]
-    str x2, [sp, #64]
+    stp x26, x30, [sp, #32]
+    mov x21, x2
     adr x0, compiler_builder
     ldr x19, [x0]
-    mov x0, #24
-    bl arena_alloc
+    mov x0, #0
+    bl core_begin
     mov x20, x0
-    str xzr, [x20]
-    str xzr, [x20, #8]
-    str xzr, [x20, #16]
-    adr x0, compiler_builder
-    str x20, [x0]
 core_switch_compile_next:
     bl core_read_symbol
     ldr x1, [x0]
     cbz x1, core_error_unterminated_switch
-    mov x21, x0
+    mov x25, x0
     adr x1, core_str_end
     bl string_equal
     cbnz x0, core_switch_compile_done
-    mov x0, x21
+    mov x0, x25
     bl compile_symbol
     adr x0, throw_pending
     ldr x0, [x0]
     cbnz x0, core_switch_aborted
     b core_switch_compile_next
 core_switch_compile_done:
-    // Key execution happens after collecting all options, while the caller's
-    // builder remains current for nested emit/immediate compiler operations.
+    mov x0, x20
+    bl core_finish
     adr x0, compiler_builder
     str x19, [x0]
-    mov x0, #40
-    bl arena_alloc
-    mov x21, x0
-    str xzr, [x21]
-    ldr x0, [x20, #8]
-    str x0, [x21, #8]
-    str xzr, [x21, #16]
-    str x20, [x21, #24]
-    ldr x0, [sp, #64]
-    str x0, [x21, #32]
-    ldr x25, [x20]
-    mov x26, #0
+    str x21, [x20, #24]
+    mov x25, #0
 core_switch_key_next:
-    cbz x25, core_switch_ready
-    ldr x27, [x25, #24]
-    cbz x27, core_switch_ready
-    mov x0, x25
-    bl core_execute_one
+    ldr x0, [x20]
+    add x1, x25, #2
+    cmp x1, x0
+    b.hs core_switch_ready
+    ldr x26, [x20, #16]
+    add x26, x26, x25, lsl #3
+    ldp x1, x0, [x26]
+    blr x1
     adr x0, throw_pending
     ldr x0, [x0]
-    cbnz x0, core_switch_aborted
+    cbnz x0, core_switch_done
     bl value_pop
-    mov x28, x0
-    mov x0, #24
-    bl arena_alloc
-    str x28, [x0]
-    str x27, [x0, #8]
-    str xzr, [x0, #16]
-    cbz x26, core_switch_first_pair
-    str x0, [x26, #16]
-    b core_switch_pair_linked
-core_switch_first_pair:
-    str x0, [x21]
-core_switch_pair_linked:
-    mov x26, x0
-    ldr x0, [x21, #16]
-    add x0, x0, #1
-    str x0, [x21, #16]
-    ldr x25, [x27, #24]
+    // A key can itself eval code and grow the table.
+    ldr x26, [x20, #16]
+    str x0, [x26, x25, lsl #3]
+    add x25, x25, #4
     b core_switch_key_next
 core_switch_ready:
+    str x25, [x20, #40]
     adr x0, core_op_switch
-    mov x1, x21
-    mov x2, #0
+    mov x1, x20
     bl core_emit
     b core_switch_done
 core_switch_aborted:
+    mov x0, x20
+    bl core_rewind
     adr x0, compiler_builder
     str x19, [x0]
 core_switch_done:
-    ldp x28, x30, [sp, #48]
-    ldp x26, x27, [sp, #32]
+    ldp x26, x30, [sp, #32]
     ldp x21, x25, [sp, #16]
-    ldp x19, x20, [sp], #96
+    ldp x19, x20, [sp], #48
     ret
 
 core_op_switch:
     stp x19, x20, [sp, #-48]!
     stp x21, x30, [sp, #16]
-    ldr x19, [x0, #8]
+    str x25, [sp, #32]
+    mov x19, x0
     bl value_pop
     mov x20, x0
-    ldr x21, [x19]
+    ldr x21, [x19, #16]
+    ldr x25, [x19, #40]
+    add x25, x21, x25, lsl #3
 core_switch_choose:
-    cbz x21, core_switch_default
+    cmp x21, x25
+    b.hs core_switch_default
     mov x0, x20
     ldr x1, [x21]
-    ldr x2, [x19, #32]
+    ldr x2, [x19, #24]
     blr x2
-    cbnz x0, core_switch_chosen
-    ldr x21, [x21, #16]
+    add x21, x21, #16
+    cbnz x0, core_switch_execute
+    add x21, x21, #16
     b core_switch_choose
-core_switch_chosen:
-    ldr x0, [x21, #8]
-    b core_switch_execute
 core_switch_default:
-    ldr x0, [x19, #24]
-    ldr x0, [x0, #8]
+    ldr x0, [x19]
     cbz x0, core_error_empty_switch
+    ldr x21, [x19, #16]
+    add x21, x21, x0, lsl #3
+    sub x21, x21, #16
 core_switch_execute:
-    bl core_execute_one
+    ldp x1, x0, [x21]
+    ldr x25, [sp, #32]
     ldp x21, x30, [sp, #16]
     ldp x19, x20, [sp], #48
-    ret
+    br x1
 
 core_error_integer:
     adr x0, core_message_integer
@@ -1375,9 +1406,6 @@ core_error_unknown:
     b runtime_error
 core_error_frame:
     adr x0, core_message_frame
-    b runtime_error
-core_error_binding:
-    adr x0, core_message_binding
     b runtime_error
 core_error_unterminated_block:
     adr x0, core_message_unterminated_block
@@ -1416,14 +1444,12 @@ compiler_input: .quad 0
 compiler_index: .quad 0
 compiler_token_start: .quad 0
 compiler_builder: .quad 0
+compiler_stack: .quad 0, 0  // scratch pointer, innermost open builder
 outer_builder: .quad -1
 throw_pending: .quad 0
 throw_value: .quad 0
 repl_saved_sp: .quad 0
 .balign 4096
-core_local_handlers:
-    .quad core_op_local_read, core_op_local_write
-    .quad core_op_local_increment, core_op_local_decrement
 core_special_table:
     .quad core_str_open_block, core_compile_block
     .quad core_str_switch, core_compile_switch
@@ -1444,7 +1470,6 @@ core_special_table:
 core_message_integer: .asciz "expected signed 64-bit integer"
 core_message_unknown: .asciz "unknown word"
 core_message_frame: .asciz "lexical frame is unavailable"
-core_message_binding: .asciz "invalid compiler binding"
 core_message_unterminated_block: .asciz "unterminated block"
 core_message_unterminated_literal: .asciz "unterminated literal or i[ block"
 core_message_unterminated_comment: .asciz "unterminated block comment"
