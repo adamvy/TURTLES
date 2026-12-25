@@ -1,20 +1,28 @@
-TURTLES / Afterglow
-===================
+TURTLES / T0 playground
+=======================
 
-Each tab boots a separate AArch64 machine in a Web Worker. The monitor
-uses the PL011 serial console (UART0) and an XRGB8888 framebuffer at
-180 x 360, stride 720. There is no network device or second UART.
+Every tab boots a separate AArch64 machine. The serial console connects
+to UART0. The guest draws at 180 x 360 with a 720-byte stride. Its
+drawing buffer is at 0x47000000 and its scanout is at 0x47200000.
 
-The opening film is a silent 60 fps capture of all 960 frames from
-QEMU's ramfb. Run live draws in your browser's emulated ARM CPU with
-the same T0 scene and compiler, sampling the animation at the speed
-of the device. Typing stops playback. Finish a line with Enter.
-Draw to the back buffer and use show to present it. Reload to reset.
+Run T0 sends the editor text through the guest's :paste and :end commands.
+A script shares the live machine with the console. The T0 compiler is
+loaded at startup. The Afterglow script defines and compiles its own
+scene words only when you run it.
 
-The downloadable ELF autoplays at boot, then drops to the console.
-Run with QEMU 9.2 or newer and a graphical display:
+The emulator yields on each show after the ARM code copies the framebuffer.
+The browser presents that frame before asking the worker to continue.
+Stop returns to the guest's error recovery entry at a frame boundary.
+It keeps earlier definitions and side effects. Use Reboot to reset memory
+or interrupt code that never yields. Reboot keeps the editor open.
+
+The downloadable ELF boots the same monitor. With QEMU 9.2 or newer:
 
 qemu-system-aarch64 -machine virt-9.2 -cpu cortex-a53 -m 512M -nodefaults -nic none -device ramfb -device loader,file=turtles.elf,cpu-num=0 -serial stdio
+
+Select a script and use Save .t0 to download its source. To run it at
+the T0 prompt, type :paste on a line by itself, paste the script, then
+type :end on a line by itself.
 
 Source: https://github.com/adamvy/TURTLES/tree/demo/arm-chatgpt
 TURTLES, Apache 2.0. See turtles-license.txt.

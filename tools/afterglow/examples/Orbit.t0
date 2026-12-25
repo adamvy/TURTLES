@@ -1,0 +1,25 @@
+// Make a star field from 80 points.
+0 cls
+0 79 { i |
+  i 83 * 180 mod
+  i 47 * 360 mod
+  i 3 mod 13 + pset
+} for
+
+// Layer circles from shadow to light.
+90 180 65 2 disc
+94 174 60 3 disc
+98 168 54 4 disc
+102 162 47 5 disc
+106 156 39 6 disc
+110 150 30 7 disc
+
+// Add rings and a moon.
+0 6 { i |
+  4 221 i + 176 138 i + 0 line
+} for
+4 230 176 147 9 line
+8 234 172 155 14 line
+37 67 14 13 disc
+40 64 11 10 disc
+show

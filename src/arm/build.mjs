@@ -45,8 +45,9 @@ const demoWords = {
   show: 'show',
 };
 
-export function build({demo = false, afterglow = false, autoplay = true, native = demo, preload = demo} = {}) {
-  if (afterglow && !demo) throw Error('Afterglow requires the graphics demo');
+export function build({demo = false, afterglow = false, autoplay = true, playground = false, native = demo, preload = demo} = {}) {
+  const playback = afterglow || playground;
+  if (playback && !demo) throw Error('Playback requires the graphics demo');
   const primitives = demo ? {...baseWords, ...demoWords} : baseWords;
   const parts = ['boot', 'platform', 'values', 'primitives', 'core', 'numbers'];
   if (demo) {
@@ -56,7 +57,7 @@ export function build({demo = false, afterglow = false, autoplay = true, native 
       Object.assign(primitives, {fetch64:'fetch64', install:'install', source:'source',
         frameEntry:'frame_entry'});
     }
-    if (afterglow) {
+    if (playback) {
       primitives.runFrames = 'run_frames';
       parts.push('playback');
     } else {
@@ -64,9 +65,9 @@ export function build({demo = false, afterglow = false, autoplay = true, native 
       parts.push('intelligence');
     }
   }
-  const idle = demo && !afterglow ? 'uart1_poll' : 'full_uart_rx';
+  const idle = demo && !playback ? 'uart1_poll' : 'full_uart_rx';
   // The interactive display scans drawing RAM directly. Animation presents complete frames.
-  const screen = afterglow ? 0x47200000 : 0x47000000;
+  const screen = playback ? 0x47200000 : 0x47000000;
   const address = Buffer.alloc(8);
   address.writeBigUInt64BE(BigInt(screen));
   const runtime = `.equ uart_idle, ${idle}
@@ -102,12 +103,15 @@ export function build({demo = false, afterglow = false, autoplay = true, native 
   mkdirSync(resolve(root, 'build'), {recursive: true});
   const base = 0x40200000, {buffer, symbols} = assemble(`${runtime}\n${data}`, {base});
   if (base + buffer.length > 0x407ffff8) throw Error('Image overlaps the T0 data stack');
-  const name = afterglow ? (autoplay ? 'afterglow' : 'afterglow-bench') : demo ? 'turtles-demo' : 'turtles';
+  const name = playground ? 'playground' : afterglow ? (autoplay ? 'afterglow' : 'afterglow-bench') : demo ? 'turtles-demo' : 'turtles';
   const entry = symbols.get('_start'), stem = resolve(root, 'build', name);
   writeFileSync(`${stem}.bin`, buffer);
   writeFileSync(`${stem}.elf`, elf64(buffer, base, entry));
   console.log(`Built build/${name}.elf and .bin (${buffer.length} ARM bytes)`);
-  return {base, entry, uartPoll: symbols.get('full_uart_rx'), bytes: buffer.length, elf: `${stem}.elf`, bin: `${stem}.bin`};
+  return {base, entry, board: {
+    poll: symbols.get('full_uart_rx'),
+    present: symbols.get('present_return'), recover: symbols.get('full_repl_recover')
+  }, bytes: buffer.length, elf: `${stem}.elf`, bin: `${stem}.bin`};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

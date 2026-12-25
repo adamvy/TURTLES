@@ -5,7 +5,7 @@ const tx=[], decoder=new TextDecoder();
 const dir=new Uint8Array(68);
 dir.set([0,0,0,1,0,0,0,28,0,32]);
 dir.set(enc.encode('etc/ramfb'),12);
-let cpu,uc,poll,pc=0x40200000,cursor=0,fb,rx=[];
+let cpu,uc,board,waiting,pc=0x40200000,cursor=0,fb,rx=[];
 const read=(a,n)=>new DataView(cpu.mem_read(a,n).buffer);
 function mmio(_,type,address,size,value){
   const a=Number(address), v=Number(value), write=type===uc.MEM_WRITE;
@@ -28,32 +28,37 @@ function mmio(_,type,address,size,value){
     cpu.mem_write(a,Uint8Array.of(rx.pop(),0,0,0));
   }else{
     // Re-enter the PL011 poll when the next key arrives.
-    pc=poll;cpu.emu_stop();
+    waiting=true;cpu.emu_stop();
   }
 }
 onmessage=async ({data})=>{
  try {
   if(data.boot){
-    const [lib,address,raw]=await Promise.all([MUnicorn(),fetch('poll.json').then(r=>r.json()),fetch('turtles.bin').then(r=>r.arrayBuffer())]);
-    uc=lib;poll=address;
+    const [lib,layout,raw]=await Promise.all([MUnicorn(),fetch('board.json').then(r=>r.json()),fetch('turtles.bin').then(r=>r.arrayBuffer())]);
+    uc=lib;board=layout;
     cpu=new uc.Unicorn(uc.ARCH_ARM64,uc.MODE_ARM);
     for(const [addr,mb] of [[0x40000000,16],[0x41000000,48],[0x47000000,3],[0x48000000,32]])cpu.mem_map(addr,mb<<20,uc.PROT_ALL);
     cpu.mem_map(uart,0x21000,uc.PROT_ALL);
     cpu.mem_write(pc,new Uint8Array(raw));
     cpu.hook_add(uc.HOOK_MEM_READ|uc.HOOK_MEM_WRITE,mmio,null,uart,fw+0xfff);
   }
-  rx=Array.from(enc.encode(data.keys || '')).reverse();
-  cpu.emu_start(pc,0,0,0);
-  if(!fb)throw Error('No framebuffer configured');
+  if(data.keys)rx=Array.from(enc.encode(data.keys)).reverse();
+  if(data.stop){pc=board.recover;rx=[]}
+  // Break at the RET after show has copied the entire frame. Resume
+  // at the return address only when the page has presented these pixels.
+  waiting=false;
+  cpu.emu_start(pc,board.present,0,0);
+  pc=waiting?board.poll:Number(cpu.reg_read_i64(uc.ARM64_REG_X30));
   const serial=decoder.decode(Uint8Array.from(tx));tx.length=0;
-  if(!data.boot && !rx.length && !/[\r\n]/.test(data.keys)){
-    postMessage({serial});
+  if(waiting){
+    postMessage({serial,waiting});
     return;
   }
+  if(!fb)throw Error('No framebuffer configured');
   const pixels=cpu.mem_read(fb,180*360*4);
   for(let i=0;i<pixels.length;i+=4){
     const b=pixels[i];pixels[i]=pixels[i+2];pixels[i+2]=b;pixels[i+3]=255;
   }
-  postMessage({serial,pixels},[pixels.buffer]);
+  postMessage({serial,pixels,waiting},[pixels.buffer]);
  }catch(e){postMessage({error:String(e).slice(0,200)})}
 };

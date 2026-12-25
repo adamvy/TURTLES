@@ -3,7 +3,7 @@ TURTLES Ultra-Recursive Tool for Language EnvironmentS
 
 An experimental language creation system.
 
-[Play Afterglow and use the T0 serial console](https://turtles-arm.adam-vany.chatgpt.site) in your browser. The silent opening replay was captured in QEMU. Choose **Run live** to render in the browser’s ARM emulator. The [public build](tools/afterglow) uses a single UART and needs no account.
+[Open the T0 playground](https://turtles-arm.adam-vany.chatgpt.site) to edit and run graphics scripts in a bare-metal ARM64 emulator. Choose **Afterglow** and press **Run T0** to compile the scene and draw all 960 frames in sequence. The [public build](tools/afterglow) uses a single UART and needs no account.
 
 ## Local ARM demo
 

@@ -1,0 +1,13 @@
+// Change the colours or the line spacing.
+0 cls
+[ 14 9 10 3 4 5 6 7 ] :inks
+0 79 { i |
+  i 2 * 10 + 20
+  169 i 4 * 20 +
+  inks i 10 / @ line
+
+  169 i 2 * - 339
+  10 339 i 4 * -
+  inks 7 i 10 / - @ line
+} for
+show

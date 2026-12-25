@@ -1,0 +1,11 @@
+// A ball and its trail. Each show
+// sends one frame to the display.
+0 119 { i |
+  0 cls
+  0 7 { j |
+    i j + 60 mod 30 - abs 4 * 30 +
+    i j + 80 mod 40 - abs 7 * 40 +
+    3 j + j 2 + disc
+  } for
+  show
+} for

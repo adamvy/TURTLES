@@ -1,16 +1,18 @@
-# Afterglow in a browser
+# T0 playground
 
-The public demo needs only static hosting. The worker boots the Afterglow
-image with autoplay disabled, then sends commands through the guest's
-serial console. The separate ELF download plays the entire show on boot.
-Each live animation step runs a single frame with the guest's normal
-allocation rollback. The opening film comes from the same 960 frames
-captured and compared by the QEMU benchmark.
+The browser and the downloadable ELF boot the same ARM64 graphics monitor.
+Each example is text sent through UART0. Afterglow comes from
+[`src/arm/Afterglow.t0`](../../src/arm/Afterglow.t0) with a compile and run
+command appended by the build. The program runs only on request.
 
-From the repository root with Node 22+, QEMU 9.2+ and ffmpeg installed:
+The worker yields at the return instruction of `show`. The page paints the
+framebuffer before resuming the guest at the return address. Stop takes the
+existing REPL recovery path on the next frame. Reboot replaces the worker.
+Use `show` in your own loops to see each frame.
+
+From the repository root with Node 22+ and Python 3:
 
 ```sh
-node tools/demo/afterglow.mjs --runs 0 --capture build/frames
 cd tools/afterglow
 npm ci
 npm run build
