@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterglow · TURTLES</title>
+<meta name="description" content="Play Afterglow and program a bare-metal ARM64 machine in your browser with the T0 serial console.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="screen.css">
+<script src="screen.js" defer></script>
+<main>
+<header>
+ <svg viewBox="0 0 20 12" aria-hidden="true"><path fill="currentColor" d="M4 1h8v1h2v2h1v2h1V4h1V3h3v4h-2v1h-3v1h-2v2h-3V9H6v2H3V9H2V8H0V6h2V4h1V2h1z"/><path fill="#101321" d="M18 4h1v1h-1zM3 6h2V4h2V3h3v1H7v2h4V4h1v2h2v1H3z"/></svg>
+ <strong>TURTLES</strong><span class="machine">ARM64 / T0</span>
+ <a class="source" href="https://github.com/adamvy/TURTLES/tree/demo/arm-chatgpt" target="_blank" rel="noopener">Source</a>
+ <a href="turtles.elf" download>Download ELF</a>
+</header>
+<section id="monitor" aria-label="Afterglow display">
+ <div class="screen">
+  <canvas id="display" width="180" height="360" aria-label="Live 180 by 360 framebuffer"></canvas>
+  <video id="film" muted playsinline preload="auto" poster="first.png" src="afterglow.mp4" aria-label="Afterglow, silent capture from QEMU"></video>
+ </div>
+</section>
+<section class="controls" aria-label="Playback">
+ <div><h1>Afterglow</h1><span id="mode">60 fps capture</span></div>
+ <button id="replay">Stop</button>
+ <button id="live" disabled>Run live</button>
+</section>
+<section id="terminal">
+ <div class="bar"><span>UART0 <b>/</b> Serial console</span><span id="state" role="status">Booting…</span></div>
+ <pre id="log" aria-label="Serial output" role="log"></pre>
+ <textarea id="keys" aria-label="T0 keyboard" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="text"></textarea>
+</section>
+<footer>
+ <small>180 × 360 <b>/</b> XRGB8888</small>
+ <button id="help">Help</button>
+ <button id="reset">Reboot</button>
+</footer>
+<p id="notice" role="alert" hidden></p>
+</main>
+<dialog id="guide">
+ <h2>T0 serial console</h2>
+ <p>The opening replay is a silent 60 fps recording of the ARM framebuffer. <strong>Run live</strong> renders the same animation on this device and skips frames to keep time. Speed depends on your browser.</p>
+ <p>Tap the console and press Enter after each line. Typing stops playback. Use <code>show</code> to display your drawing.</p>
+ <pre>0 cls 90 180 45 9 disc show
+90 180 point print
+802 afterglow
+&wave source print$</pre>
+ <p>The first two lines draw a mint disc and read back its colour. The last two draw a planet and print the source of a wave function. Run live is available at an empty T0 prompt.</p>
+ <details><summary>Graphics and languages</summary>
+ <pre>x y colour pset
+x y w h colour rect
+x y radius colour disc
+x1 y1 x2 y2 colour line
+red green blue rgb
+fb 16711680 poke show</pre>
+ <p>The origin is at top left. Use palette indices 0–15 or RGB. Try <code>:js</code>, <code>:som</code> or <code>:t0</code> to switch readers. Use <code>:paste</code> and <code>:end</code> for multiline source.</p></details>
+ <p>Each tab runs a separate ARM64 machine. Reboot clears its memory. See <a href="machine.txt" target="_blank">QEMU instructions and licences</a>.</p>
+ <button id="resume">Back to console</button>
+</dialog>
+</html>

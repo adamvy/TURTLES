@@ -1,0 +1,7 @@
+{
+  "name": "afterglow-console",
+  "private": true,
+  "type": "module",
+  "scripts": {"build":"node build.mjs"},
+  "dependencies": {"@alexaltea/unicorn-js": "2.1.4"}
+}

@@ -1,0 +1,22 @@
+TURTLES / Afterglow
+===================
+
+Each tab boots a separate AArch64 machine in a Web Worker. The monitor
+uses the PL011 serial console (UART0) and an XRGB8888 framebuffer at
+180 x 360, stride 720. There is no network device or second UART.
+
+The opening film is a silent 60 fps capture of all 960 frames from
+QEMU's ramfb. Run live draws in your browser's emulated ARM CPU with
+the same T0 scene and compiler, sampling the animation at the speed
+of the device. Typing stops playback. Finish a line with Enter.
+Draw to the back buffer and use show to present it. Reload to reset.
+
+The downloadable ELF autoplays at boot, then drops to the console.
+Run with QEMU 9.2 or newer and a graphical display:
+
+qemu-system-aarch64 -machine virt-9.2 -cpu cortex-a53 -m 512M -nodefaults -nic none -device ramfb -device loader,file=turtles.elf,cpu-num=0 -serial stdio
+
+Source: https://github.com/adamvy/TURTLES/tree/demo/arm-chatgpt
+TURTLES, Apache 2.0. See turtles-license.txt.
+Browser emulator: @alexaltea/unicorn-js 2.1.4, GPLv2.
+See unicorn-license.txt and https://github.com/AlexAltea/unicorn.js

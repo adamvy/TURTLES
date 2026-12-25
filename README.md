@@ -3,6 +3,8 @@ TURTLES Ultra-Recursive Tool for Language EnvironmentS
 
 An experimental language creation system.
 
+[Play Afterglow and use the T0 serial console](https://turtles-arm.adam-vany.chatgpt.site) in your browser. The silent opening replay was captured in QEMU. Choose **Run live** to render in the browser’s ARM emulator. The [public build](tools/afterglow) uses a single UART and needs no account.
+
 ## Local ARM demo
 
 On macOS or Linux, install Node.js 22 or newer with npm and QEMU 9.2+ with a graphical display. On macOS, use `brew install node qemu`. On Linux, look for `qemu-system-aarch64` with GTK or SDL support. From the repository root run

@@ -107,7 +107,7 @@ export function build({demo = false, afterglow = false, autoplay = true, native 
   writeFileSync(`${stem}.bin`, buffer);
   writeFileSync(`${stem}.elf`, elf64(buffer, base, entry));
   console.log(`Built build/${name}.elf and .bin (${buffer.length} ARM bytes)`);
-  return {base, entry, bytes: buffer.length, elf: `${stem}.elf`, bin: `${stem}.bin`};
+  return {base, entry, uartPoll: symbols.get('full_uart_rx'), bytes: buffer.length, elf: `${stem}.elf`, bin: `${stem}.bin`};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
