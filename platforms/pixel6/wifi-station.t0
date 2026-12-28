@@ -1,0 +1,81 @@
+// One station, one pending command. The provider waits for matched completion
+// and retires its private request copy before returning from .wlSet.
+{ name n let name len 1 + n + 1 vector :b 0 1 vector :v |
+  name 8 + name len 1 v view drop v b 0 wlCopy b
+} ::wlVar
+// Extend the private staging slot before publishing its producer index.
+{ :bad slots cursor addr txn cmd b let cursor 0 @ 10 * :pos |
+  b elementBytes 1 != b len 4 < | b len 2048 > | addr 68719476736 b len - > |
+  cmd 1 < | cmd 4294967295 > | { | 0 bad<- } if
+  slots cursor 9 65534 addr 4 txn versionSlot ! { | 0 bad<- } if
+  cmd slots pos 2 + :@ b len 65536 * txn + slots pos 3 + :@ b len slots pos 4 + :@ 1
+} ::wlSetSlot
+{ sync let " escan" 80 wlVar :b |
+  3 b 6 :@ 1 b 10 :@ sync 256 mod b 12 :@ sync 256 / b 13 :@
+  3 b 14 :@ 72 b 16 :@ 54 59 { i | 255 b i :@ } for
+  2 b 60 :@ 1 b 62 :@ 66 81 { i | 255 b i :@ } for b
+} ::wlScan
+{ :bad b ssid mode peer |
+  b len 192 < b 58 wl16 1 != | { | 0 bad<- } if
+  b b len 60 bssSpan b len 60 - != { | 0 bad<- } if b 60 ssid mode peer bssMatch
+} ::wlMatch
+{ cmd n io let 4 1 vector :b | n b 0 wlPut cmd b io .wlSet } ::wlInt
+{ name n io let name 4 wlVar :b | n b name len 1 + wlPut 263 b io .wlSet } ::wlOption
+// Primary BSS wsec_info 0x108. Offsets are relative to the PMK record at 18.
+{ :bad ssid mode io let " wsec_info" 140 wlVar :b 0 1 vector :key 0 1 vector :wire
+  54 ssid len + :off 0 :n 0 :ok 0 :size |
+  b off 63 key sliceBytes ! { | 0 bad<- } if
+  mode key io .fillKey :n
+  n 8 >= n 63 <= & {
+    | 36 ssid len + n + 3 + 4 / 4 * :size
+    1 b 10 :@ 1 b 13 :@ 8 b 14 :@ 1 b 15 :@ size b 16 :@ 1 b 19 :@
+    ssid len b 34 :@ 36 b 36 :@ n b 50 :@ off 18 - b 52 :@ ssid b 54 wlCopy
+    b 0 size 18 + wire sliceBytes { | 263 wire io .wlSet :ok } if
+  } if
+  0 b len 1 - { i | 0 b i :@ } for ok
+} ::wlKey
+{ :bad ssid peer mode io let " join" 68 wlVar :b mode 3 = :sae |
+  20 1 io wlInt ! { | 0 bad<- } if
+  " auth" sae 2 * io wlOption ! { | 0 bad<- } if
+  134 4 io wlInt ! { | 0 bad<- } if
+  165 sae { | 262144 } { | 128 } ifelse io wlInt ! { | 0 bad<- } if
+  " mfp" sae 2 * io wlOption ! { | 0 bad<- } if
+  " sup_wpa" 1 io wlOption ! { | 0 bad<- } if
+  ssid mode io wlKey ! { | 0 bad<- } if
+  ssid len b 5 :@ ssid b 9 wlCopy 255 b 41 :@
+  45 60 { i | 255 b i :@ } for peer b 61 wlCopy 263 b io .wlSet
+} ::wlAssociate
+// Provider must attest escan v3, legacy join, passphrase and requested AKM offload.
+{ :bad name mode sync node io let 6 1 vector :peer 0 :attempt 0 :ping 0 :state 32 1 vector :copy 0 1 vector :ssid |
+  name elementBytes 1 != name len 1 < | name len 32 > | mode 2 != mode 3 != & |
+  sync 1 < | sync 65535 > | { | 0 bad<- } if
+  mode io .supportsStation ! { | 0 bad<- } if
+  node netConfigure ! { | 0 bad<- } if
+  name copy 0 wlCopy copy 0 name len ssid sliceBytes ! { | 0 bad<- } if
+  263 sync wlScan io .wlSet ! { | 0 bad<- } if
+  { m | m switch$
+    'joined { self | state 2 = { | attempt .joined } { | 0 } ifelse }
+    'abortStation { self | 3 :state 1 }
+    'startPing { :badPing target id seq self |
+      self .joined ! { | 0 badPing<- } if target id seq netPing :ping
+      ping { | ping .resolve } { | 0 } ifelse
+    }
+    'pingOK { self | self .joined ping ! ! & { | ping .answered } { | 0 } ifelse }
+    'incoming { :stop b self |
+      self .joined ! b elementBytes 1 != | { | 0 stop<- } if
+      ping { | b ping .response { | 42 stop<- } if } if b b len netReply
+    }
+    'eventV2 { :skip b self let 0 :status |
+      state 2 = { | b attempt .eventV2 skip<- } if
+      state 3 = b elementBytes 1 != | b len 60 < | b 0 net16 2 != |
+      b 46 @ | b 47 @ | b 4 be32 69 != | b 20 be32 b len 48 - != |
+      b 48 wl32 b len 48 - != | b 56 wl16 sync != | { | 0 skip<- } if
+      b 8 be32 :status
+      status 8 = { | state ! { | b ssid mode peer wlMatch :state } if state skip<- } if
+      status state 1 != | b 58 wl16 | { | 3 :state 0 skip<- } if
+      3 :state peer joinAttempt :attempt attempt ! { | 0 skip<- } if
+      ssid peer mode io wlAssociate ! { | 0 skip<- } if 2 :state 1
+    }
+    { self | 0 }
+  end }
+} ::wifiStation

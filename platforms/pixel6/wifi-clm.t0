@@ -1,0 +1,27 @@
+// Oriole ROW, ordinary DHD clmload. Keep the downloaded asset opaque.
+// Pair two 2 KiB command slots on each private page. Never recycle a live slot.
+{ j | j 12 = { | 236 } { | 1408 } ifelse } ::clmSize
+{ :ok j | j 16 >= { | radioSize j 16 - @ ok<- } if
+  j 0 = { | 4 ok<- } if j 15 = { | 260 ok<- } if j 13 >= { | 256 ok<- } if
+  j clmSize 27 + 8 / 8 *
+} ::ioSize
+{ :ok j | j 16 >= { | radioCmd j 16 - @ ok<- } if
+  j 0 = { | 1 ok<- } if j 15 = { | 217 ok<- } if j 13 >= { | 262 } { | 263 } ifelse
+} ::ioCode
+{ :bad blob page j let j clmSize :chunkLen j 2 mod 512 * :base 0 4 vector :src 0 4 vector :dst |
+  blob len 1801084 != blob elementBytes 1 != | page len 1024 != | page elementBytes 4 != |
+  j 0 < j 23 > | | { | 0 bad<- } if
+  j 16 >= { | page j radioSlot bad<- } if
+  j ! { | 1 bad<- } if
+  j 13 = { | 1853189987 page base :@ 7959156 page base 1 + :@ 1 bad<- } if
+  // wl_cfg80211 scan_ver, then dhd_pno WLC_GET_VALID_CHANNELS.
+  j 14 = { | 1851876211 page base :@ 1919252063 page base 1 + :@ 1 bad<- } if
+  j 15 = { | 64 page base :@ 1 bad<- } if
+  j 1 - 1408 * 1785360 + :off
+  blob len off chunkLen fits ! { | 0 bad<- } if
+  1819110499 page base :@ 6578543 page base 1 + :@
+  135168 j 1 = 2 * + j 12 = 4 * + page base 2 + :@
+  chunkLen page base 3 + :@ 0 page base 4 + :@
+  blob address off + chunkLen 4 / 4 src view page address base 5 + 4 * + chunkLen 4 / 4 dst view & ! { | 0 bad<- } if
+  src dst copyWords
+} ::clmSlot

@@ -1,0 +1,16 @@
+// T0/2 ECHO only. The transport must provide distinct owned byte buffers.
+// Validate the entire request before publishing any part of a reply.
+{ :reject rx tx count seq let 0 :i 0 :actual |
+  rx elementBytes 1 != tx elementBytes 1 != | rx len 64 != | tx len 64 != |
+  count 64 != | seq 0 <= | seq 4294967295 > | { | 0 reject<- } if
+  rx address tx address 64 + < tx address rx address 64 + < & { | 0 reject<- } if
+  rx 0 @ 84 != rx 1 @ 48 != | rx 2 @ 2 != | rx 3 @ 2 != | rx 8 @ 32 != |
+  rx 9 @ | rx 10 @ | rx 11 @ | { | 0 reject<- } if
+  rx 7 @ 256 * rx 6 @ + 256 * rx 5 @ + 256 * rx 4 @ + :actual
+  actual seq != { | 0 reject<- } if
+  44 :i
+  { | i 64 < } { | rx i @ { | 0 reject<- } if i++ } while
+  0 :i
+  { | i 64 < } { | rx i @ tx i :@ i++ } while
+  130 tx 3 :@ 64
+} ::echoRecord

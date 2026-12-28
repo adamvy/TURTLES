@@ -1,0 +1,15 @@
+&portSetup compile drop &portSetup compiled? &
+&pollL0 compile drop &pollL0 compiled? &
+&tryPort compile drop &tryPort compiled? &
+&cfgRead compile drop &cfgRead compiled? &
+&cfgTrial compile drop &cfgTrial compiled? &
+&barBytes compile drop &barBytes compiled? & &sizeBar compile drop &sizeBar compiled? &
+&chipTrial compile drop &chipTrial compiled? & &readChip compile drop &readChip compiled? &
+&checkSpan compile drop &checkSpan compiled? &
+&romPairs compile drop &romPairs compiled? &
+&describeCore compile drop &describeCore compiled? &
+&bankGeometry compile drop &bankGeometry compiled? & &coreUp compile drop &coreUp compiled? &
+&wakeRam compile drop &wakeRam compiled? &
+&resetAi compile drop &resetAi compiled? &
+&copyChunk compile drop &copyChunk compiled? &
+&sharedRange compile drop &sharedRange compiled? &

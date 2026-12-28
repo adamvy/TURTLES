@@ -1,0 +1,6 @@
+// Published WPA2 test vector, password / IEEE. EL1 test firmware traps SIMD.
+0 1 vector :samplePass 0 1 vector :sampleSSID 32 1 vector :samplePMK
+" password" 8 + 8 1 samplePass view & " IEEE" 8 + 4 1 sampleSSID view &
+samplePass sampleSSID samplePMK stationPMK bootEL 2 = = &
+0 31 { j | samplePMK j @ bootEL 2 = testPMK j @ * = & } for
+sampleSSID sampleSSID samplePMK stationPMK ! & samplePMK wipeBytes

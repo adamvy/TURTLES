@@ -1,0 +1,2 @@
+bootBlob walk drop
+bootBlob hostPinSpec ! &

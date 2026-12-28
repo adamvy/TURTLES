@@ -1,0 +1,282 @@
+// API 7 version, ROW regulatory data and country check. Fixed control indices in TCM, no DMA index buffers.
+// Keep rings pinned through shutdown. No retries or reuse on faults.
+12 4 vector :registered
+35 4 vector :replySize
+{ :bad c p command let p 4194304 / 4194304 * :win |
+  p 1 2 indexRange ! c 4 reg32 65536 mod command != | { | 0 bad<- } if
+  c 132 reg32 win != { | win c 33 :@ fence } if c 132 reg32 win =
+} ::selectIndex
+{ :bad c p dst command |
+  c p command selectIndex ! { | 0 bad<- } if
+  1614807040 p 4194304 mod + 1 2 dst view
+} ::indexFor
+{ c p dst | c p dst 2 indexFor } ::indexView
+// Require pristine host fields. Each set of queue indices must fit separately.
+{ :bad let ipc 18 @ :a ipc 19 @ :b |
+  separateRings ! a 88 sharedRange ! | a a 88 + b b 60 + overlaps | { | 0 bad<- } if
+  1 4 { i |
+    ipc 13 i + @ :lo lo i 3 < { | 170 } { | 14 } ifelse + :hi
+    lo hi a a 88 + overlaps lo hi b b 60 + overlaps | { | 0 bad<- } if
+    i 1 > { | 1 i 1 - { j |
+      ipc 13 j + @ :p lo hi p p j 3 < { | 170 } { | 14 } ifelse + overlaps { | 0 bad<- } if
+    } for } if
+  } for 1
+} ::controlRanges
+{ :bad hdr dir |
+  21 registered 0 :@ hdr len 22 != dir len 15 != | { | 0 bad<- } if
+  22 registered 0 :@ hdr 0 @ 1879376135 != { | 0 bad<- } if
+  23 registered 0 :@ hdr 20 @ 1083453505 != { | 0 bad<- } if
+  24 registered 0 :@ hdr 12 @ ipc 19 @ != { | 0 bad<- } if
+  25 registered 0 :@ hdr 21 @ { | 0 bad<- } if
+  13 18 { i | 20 i + registered 0 :@ hdr i @ { | 0 bad<- } if } for
+  0 4 { i | 40 i + registered 0 :@ dir i @ ipc i 13 + @ != { | 0 bad<- } if } for
+  5 12 { i | 40 i + registered 0 :@ dir i @ { | 0 bad<- } if } for 1
+} ::freshControl
+// Only the linked peer from the validated inbound M1 may open a TX ring.
+// Header flags2 lacks TXPOST_EXT. Ring 2, TID 0, 64 x 48 B, device-read only.
+1 8 vector :txFlow
+{ :bad frame let submitSlots 0 @ :slots ringTokens 45 @ :addr |
+  ipc 8 @ 1083453505 != slots len 1280 != | txFlow 0 @ | frame 19 net16 138 != | { | 0 bad<- } if
+  association 0 @ frame 2 73 128 addr 4096 64 48 localMac 1 frameFlow :flow
+  flow ! { | 0 bad<- } if flow .createRequest :req req ! { | 0 bad<- } if
+  0 9 { i | slots 720 i + @ { | 0 bad<- } if req i @ slots 720 i + :@ } for
+  fence flow txFlow 0 :@ 1
+} ::openTx
+// Single synchronous ioctl plus asynchronous firmware notifications.
+// Each event page has a unique id, is published once and stays pinned.
+8 1 vector :eventUsed
+{ :bad m let m 1 @ 51 - :k 0 :code |
+  k 0 < k 7 > | { | 0 bad<- } if eventUsed k @ { | 0 bad<- } if
+  1 eventUsed k :@ snapPages 31 k + k 4 >= 6 * + @ ipc 7 @ m eventCode :code
+  code 26 != code 264 != & code 47 != & code 54 != & code 16 != & {
+    | 100000 eventIssue 1 @ + eventIssue 0 @ 1000000 * + registered 5 :@ 0 bad<-
+  } if code
+} ::takeNotice
+{ :bad page j first end flags let j j 33 >= - :op op ioCode :cmd 6 4 vector :m 0 :kind 0 :notice |
+  first 0 < first end >= | end 79 > | end first - 64 >= | { | 0 bad<- } if
+  first end 1 - { idx |
+    page idx 64 mod end 64 mod idx 1 + m wlSnapshot ! { | 0 bad<- } if m 0 @ 65536 mod :kind
+    j 32 = kind 10 = kind 12 = | & { | 0 bad<- } if
+    kind 4 = {
+      | j 32 != flags 0 @ | txFlow 0 @ ! | { | 0 bad<- } if
+      m 2 @ registered 5 :@ m txFlow 0 @ .created ! { | 0 bad<- } if
+      0 registered 5 :@ 1 flags 0 :@ 1 flags 1 :@
+    } if
+    kind 10 = {
+      | flags 0 @ m 1 @ 65534 != | m 2 @ 65536 mod | m 3 @ cmd != | { | 0 bad<- } if 1 flags 0 :@
+    } if
+    kind 12 = {
+      | flags 1 @ m 1 @ op 9 + != | m 3 @ 65536 / op 1 + != | m 4 @ cmd != |
+      m 3 @ 65536 mod op ioSize > | { | 0 bad<- } if
+      m 2 @ 65536 mod registered 5 :@ registered 5 @ { | 0 bad<- } if
+      m 3 @ 65536 mod replySize op :@ 1 flags 1 :@
+    } if
+    kind 14 = {
+      | j 19 < { | 0 bad<- } if m takeNotice :notice notice ! { | 0 bad<- } if
+      notice 16 = {
+        | j 31 < { | 0 bad<- } if
+        j 31 = { | wantedPeer 0 association 0 @ .linkedPeer flags 2 :@ } if
+      } if
+      notice 26 = notice 264 = | {
+        | j 19 < j 31 >= | { | 0 bad<- } if notice 26 = { | 1 } { | 2 } ifelse flags 2 :@
+      } if
+    } if
+    kind 10 != kind 12 != & kind 14 != & kind 4 != & { | 0 bad<- } if
+  } for 1
+} ::readBatch
+{ flags j | flags 0 @ flags 1 @ & j 19 != j 31 != & flags 2 @ | & } ::batchDone
+// Inspect only synchronized replies. Retain the interface version and channel count.
+{ :bad page let page 512 @ :count 0 :valid |
+  page 0 @ 65536 mod 1 != replySize 14 @ 6 < | page 0 @ 65536 / 6 < | page 0 @ 65536 / replySize 14 @ > | { | 0 bad<- } if
+  page 1 @ 65536 mod registered 9 :@
+  count 1 < count 64 > | count 1 + 4 * replySize 15 @ > | { | 0 bad<- } if
+  1 count { i | page i 512 + @ :ch ch 48 = { | 1 :valid } if ch 1 < ch 233 > | { | 0 bad<- } if } for
+  count registered 10 :@ valid registered 9 @ 3 = & 2 *
+} ::scanLimits
+// Ordered completions allow a read of the finished response in uncached RAM.
+// No slot is ever reposted. Require live country, v3 and a permitted channel.
+{ :bad let snapPages 19 @ :countryPage |
+  fence replySize 13 @ 12 < { | 0 bad<- } if
+  countryPage 514 @ 16777216 mod :cc cc { | cc 28195 = 1 + registered 8 :@ } if
+  registered 8 @ 1 != { | 0 bad<- } if snapPages 21 @ scanLimits 2 =
+} ::canListen
+// H2D ring 1. Four private pages, unique IDs and no slot recycling.
+// DHD consumes a little-endian u16 rxbufpost_sz before posting.
+24 8 vector :rxOwners
+{ :bad domain let snapPages 1 @ :slots snapPages 30 @ 512 @ 65536 mod :bytes |
+  replySize 22 @ 2 < ipc 6 @ rxOwners len < | bytes 1920 < | bytes 4096 > |
+  ipc 7 @ 1514 + bytes > | slots len 1024 != | rxOwners 0 @ | { | 0 bad<- } if
+  rxOwners len pendingRx 1 :@
+  0 rxOwners len 1 - { i |
+    i 61 + rxTicket i :@ pciDirect 0 sharedStorage i 47 + domain .s2Part :h h ! { | 0 bad<- } if h rxOwners i :@
+    h i 61 + i 1 + 128 bytes postSizedRx :item item ! { | 0 bad<- } if
+    0 7 { k | item k @ slots i 8 * k + :@ } for
+  } for fence domain .healthy
+} ::stageRx
+{ :bad | 0 rxOwners len 1 - { i | rxOwners i @ :h h .cpuPage ! { | h .retirePage ! { | 0 bad<- } if } if } for 1 } ::retireRx
+{ :bad c mem let ipc 14 @ 4 + :wp ipc 15 @ 4 + :rp 0 2 vector :w 0 2 vector :r 0 :n 0 :seen |
+  c rp r 6 indexFor ! r 0 @ | { | 0 bad<- } if
+  c wp w 6 indexFor ! w 0 @ | { | 0 bad<- } if
+  fence bindState 3 @ stageRx ! { | 0 bad<- } if
+  rxOwners len w 0 :@ fence w 0 @ rxOwners len != { | 0 bad<- } if 305419896 mem 2128 :@ fence
+  c rp 6 selectIndex ! { | 0 bad<- } if
+  { | n 25 < seen rxOwners len < & } {
+    | tickRate 500 / waitTicks ! livePair ! | { | 0 bad<- } if
+    fence r 0 @ :pos pos seen < pos rxOwners len > | { | 0 bad<- } if pos :seen n++
+  } while
+  seen registered 6 :@ seen rxOwners len =
+} ::submitRx
+{ :bad |
+  fence retireList ! { | 0 bad<- } if
+  19 registered 0 :@ 0 1 vector :list commonPages 27 @ .cpuPage address :base
+  base 4096 + commonPages 28 @ .cpuPage address != replySize 21 @ 8192 > | { | 0 bad<- } if
+  base replySize 21 @ 1 list view ! { | 0 bad<- } if list scanCount :seen
+  seen ! { | 5000 replySize 21 @ + registered 0 :@ 0 bad<- } if list seen 1 - wantedPeer networkName targetMode 100 * seen 1 - + registered 11 :@
+  registered 11 @ 100 / 2 =
+} ::matchStation
+{ :bad completion reply let 6 4 vector :ack 6 4 vector :msg |
+  completion 0 2 1 ack wlSnapshot ! { | 0 bad<- } if
+  13 registered 0 :@ ack 0 @ 65536 mod 10 != ack 1 @ 65534 != | ack 2 @ | ack 3 @ 1 != |
+  { | 0 bad<- } if
+  14 registered 0 :@ completion 1 2 2 msg wlSnapshot ! { | 0 bad<- } if
+  // Completion status and flow-ring id are distinct halfwords. Only the
+  // ioctl status is interpreted by DHD, alongside id, transaction and cmd.
+  msg 2 @ 65536 / registered 4 :@
+  msg 0 @ 65536 mod 12 != { | 700000 msg 0 @ 65536 mod + registered 0 :@ 0 bad<- } if
+  msg 1 @ 9 != { | 71 registered 0 :@ 0 bad<- } if
+  msg 3 @ 65536 / 1 != { | 72 registered 0 :@ 0 bad<- } if
+  msg 4 @ 1 != { | 73 registered 0 :@ 0 bad<- } if
+  msg 2 @ 65536 mod { | 740000 msg 2 @ 65536 mod + registered 0 :@ 0 bad<- } if
+  msg 9 1 versionReply ! { | 750000 msg 3 @ 65536 mod + registered 0 :@ 0 bad<- } if
+  16 registered 0 :@ reply 0 @ 2 =
+} ::checkVersion
+// A single outstanding pair prevents overrun. Use the absolute completion
+// number for XOR epochs and the low six bits for device ring positions.
+{ :bad previous index goal let previous 64 / 64 * index + :v |
+  index 64 >= index 0 < | previous 0 < | goal previous - 64 >= | { | -1 bad<- } if
+  v previous < { | v 64 + :v } if v goal > { | -1 bad<- } if v
+} ::nextPost
+{ :bad let snapPages 37 @ :ver snapPages 38 @ :opts |
+  fence replySize 28 @ 16 != ver 512 @ 1048577 != | { | 0 bad<- } if
+  ver 515 @ :id id 65536 mod :major id 65536 / :minor
+  major 1 < major 99 > | minor 999 > | { | 0 bad<- } if
+  major 1000 * minor + 1000 * registered 11 @ + registered 11 :@
+  replySize 29 @ 4 < replySize 30 @ 4 < | opts 0 @ 128 != | opts 512 @ 4 != | !
+} ::readStation
+// First RX completion only, queued by the linked peer. No frame bytes or
+// key material are returned over the console. Do not authorize data on M1.
+{ :bad c let 0 2 vector :producer 0 2 vector :consumer 10 4 vector :msg 0 :n 0 :count |
+  210 registered 0 :@ c ipc 16 @ 8 + producer 6 indexFor ! { | 0 bad<- } if
+  { | count ! n 200 < & } {
+    | tickRate 500 / waitTicks ! livePair ! | { | 0 bad<- } if fence producer 0 @ :count n++
+  } while
+  211 registered 0 :@ count 1 < count rxOwners len > | { | 0 bad<- } if
+  212 registered 0 :@ snapPages 4 @ 0 count 1 msg wlSnapshot ! { | 0 bad<- } if
+  213 registered 0 :@ msg 1 @ :id id 61 < id rxOwners len 61 + >= | { | 0 bad<- } if
+  214 registered 0 :@ msg 3 @ 65536 / 10000 * msg 4 @ 65536 mod + registered 5 :@
+  rxOwners id 61 - @ msg id ipc 7 @ snapPages 30 @ 512 @ 65536 mod takeSizedRx :frame
+  frame ! { | 0 bad<- } if
+  215 registered 0 :@ frame len 100 * frame 12 net16 34958 = 10 * + frame 15 @ 3 = + registered 5 :@
+  association 0 @ frame frame len localMac 1 keyFrame ! frame 19 net16 138 != | { | 0 bad<- } if
+  0 rxTicket id 61 - :@
+  216 registered 0 :@ c ipc 17 @ 8 + consumer 6 indexFor ! consumer 0 @ | { | 0 bad<- } if
+  1 consumer 0 :@ fence consumer 0 @ 1 != { | 0 bad<- } if
+  217 registered 0 :@ 0 2 vector :txWr 0 2 vector :txRd
+  c ipc 15 @ 8 + txRd 6 indexFor ! txRd 0 @ | { | 0 bad<- } if
+  c ipc 14 @ 8 + txWr 6 indexFor ! txWr 0 @ | { | 0 bad<- } if
+  0 txWr 0 :@ fence txWr 0 @ { | 0 bad<- } if
+  218 registered 0 :@ frame firstPacket 0 :@ frame openTx
+} ::firstKey
+{ :bad e d c mem wr done rd let ticks :start 0 :n 0 :v 0 :prev 0 :base |
+  e 628 reg32 64 mod 17 != c 4 reg32 65536 mod 6 != | d 4 reg32 65536 mod 6 != |
+  livePair ! | { | 0 bad<- } if
+  9 registered 0 :@
+  305419896 mem 2129 :@ fence
+  tickRate 500 / waitTicks ! livePair ! | { | 0 bad<- } if
+  // Only publish the next pair when the previous request has completed.
+  1 36 { j |
+    90 j + registered 0 :@ j 2 * j 20 >= 4 * + j 32 >= 4 * + j 33 >= - :goal v :base 3 1 vector :flags
+    // After PARTIAL allow the requested dwell to finish. No result request
+    // until a separate, synchronized GET_CHANNEL confirms no active scan.
+    j 21 = registered 4 @ 2 = & { | 1 22 { k | tickRate 100 / waitTicks ! { | 0 bad<- } if } for } if
+    j 22 = { | fence replySize 20 @ 12 != snapPages 30 @ 2 @ | { | 202 registered 0 :@ 0 bad<- } if } if
+    j 32 = { | readStation ! registered 11 @ 1000 / 14004 != | { | 205 registered 0 :@ 0 bad<- } if } if
+    j 23 = { | matchStation ! { | 204 registered 0 :@ 0 bad<- } if } if
+    j 24 = { | fence c mem submitRx ! { | 203 registered 0 :@ 0 bad<- } if } if
+    j 33 = { | c firstKey ! { | 0 bad<- } if } if
+    j 36 = { | c mem airPing ! { | 0 bad<- } if } if
+    j 34 = { | c mem answerKey ! { | 0 bad<- } if } if
+    j 17 = { | canListen ! { | 0 bad<- } if } if
+    consoleFlags 1 @ () ! { | 0 bad<- } if
+    c ipc 14 @ 6 selectIndex ! { | 0 bad<- } if
+    goal wr 0 :@ fence wr 0 @ goal != { | 0 bad<- } if
+    305419896 mem 2128 :@ fence
+    c ipc 16 @ 6 selectIndex ! { | 0 bad<- } if
+    0 :n { | n 250 < ticks start - tickRate 32 * < & flags j 1 - batchDone ! & } {
+      | arenaLeft 350000 < e 628 reg32 64 mod 17 != | { | 0 bad<- } if
+      tickRate 500 / waitTicks ! { | 0 bad<- } if
+      v :prev fence prev done 0 @ goal nextPost :v v registered 1 :@ v goal > v prev < | { | 0 bad<- } if
+      v prev > {
+        | completionSlots 0 @ j 1 - prev v flags readBatch ! {
+          | 400 j + registered 0 :@ 0 bad<-
+        } if
+      } if n++
+    } while
+    ticks start - 1000000 * tickRate / registered 2 :@
+    flags j 1 - batchDone ! livePair ! | { | 300 j + registered 0 :@ 0 bad<- } if
+    j 1 = { | completionSlots 0 @ snapPages 7 @ checkVersion ! { | 0 bad<- } if } if
+    c ipc 17 @ 6 selectIndex ! { | 0 bad<- } if rd 0 @ base 64 mod != { | 0 bad<- } if
+    v 64 mod rd 0 :@ fence rd 0 @ v 64 mod != { | 0 bad<- } if
+    j 20 = { | flags 2 @ registered 4 :@ } if j registered 7 :@
+  } for 1
+} ::versionKick
+
+{ :bad e d c mem let 0 4 vector :records 0 4 vector :hdr 15 4 vector :dir 0 4 vector :window
+  0 2 vector :wr 0 2 vector :done 0 2 vector :rd 0 4 vector :setup 0 :ok |
+  1 registered 0 :@
+  arenaLeft 750000 < ipc 4 @ 4 != | ipc 9 @ 31 != | ipc 10 @ 31 != | download 0 @ 22 != |
+  controlRanges ! | e d c stillLocal ! | mem 8516 has32 ! | romInfo 4 @ 73 != | { | 0 bad<- } if
+  2 registered 0 :@
+  // A window change invalidates the previous view. Snapshot the directory first.
+  c ipc 19 @ window 15 sharedView ! { | 0 bad<- } if
+  0 14 { i | window i @ dir i :@ } for fence
+  20 registered 0 :@ c ipc 18 @ hdr 22 sharedView ! { | 0 bad<- } if
+  hdr dir freshControl ! { | 0 bad<- } if
+  4 registered 0 :@
+  bindState 3 @ stageControl ! { | 0 bad<- } if
+  5 registered 0 :@
+  c ipc 13 @ records 20 sharedView ! { | 0 bad<- } if
+  records ringTokens setCommon 31 != { | 0 bad<- } if
+  // DHD initializes each common ring's 16-bit read and write positions.
+  // Each borrowed view binds exactly once, including the new header view.
+  1 4 { i |
+    60 i + registered 0 :@
+    0 i 3 < { | 1 } { | 2 } ifelse { j |
+      0 2 vector :tmp c ipc i 13 + @ j 4 * + tmp indexView ! { | 0 bad<- } if
+      0 tmp 0 :@ fence tmp 0 @ { | 0 bad<- } if
+    } for
+  } for
+  6 registered 0 :@
+  c ipc 18 @ setup 22 sharedView ! { | 0 bad<- } if
+  ringTokens 5 @ setup 14 :@ 0 setup 15 :@ fence 8 setup 13 :@ 5127 setup 21 :@ fence
+  setup 14 @ ringTokens 5 @ != setup 15 @ | setup 13 @ 8 != | setup 21 @ 5127 != | { | 0 bad<- } if
+  7 registered 0 :@
+  c ipc 14 @ wr indexView ! wr 0 @ | { | 0 bad<- } if
+  81 registered 0 :@ c ipc 16 @ done indexView ! done 0 @ | { | 0 bad<- } if
+  83 registered 0 :@ c ipc 17 @ rd indexView ! rd 0 @ | { | 0 bad<- } if
+  82 registered 0 :@ e d c stillLocal ! arenaLeft 500000 < | { | 0 bad<- } if
+  publishControl ! { | 0 bad<- } if
+  8 registered 0 :@
+  6 d 1 :@ fence d 4 reg32 65536 mod 6 = {
+    | 6 c 1 :@ fence e d c mem wr done rd versionKick :ok
+  } if
+  2 c 1 :@ fence 2 d 1 :@ fence
+  e d c stillLocal ! { | 0 bad<- } if
+  commonPages 26 @ :h h .cpuPage ! { | h .retirePage ! { | 0 bad<- } if } if
+  640 767 { i | 0 h .cpuPage i :@ } for fence
+  ok ! { | 0 bad<- } if
+  // Retire only after the endpoint and bridge have both stopped.
+  tickRate 100 / waitTicks ! livePair ! | { | 0 bad<- } if
+  12 registered 0 :@ retireRx ! retireControl ! | { | 0 bad<- } if
+  20 registered 0 :@ 2
+} ::trialVersion

@@ -1,0 +1,14 @@
+// Only after PHY configuration, on an owned, powered PHY window.
+// Return PLL/CDR/OC in bits 0/1/2, or -1 for invalid input. No release action.
+{ :stop phy let 0 :flags 0 :v 0 :n 0 :start 0 :ready tickRate :hz |
+  phy 3596 has32 ! hz 1000000 < | hz 1000000000 > | { | -1 stop<- } if
+  0 2 { j let [ 1008 3596 3560 ] j @ :off [ 8 4 1 ] j @ :shift [ 2 2 16 ] j @ :radix |
+    0 :ready 0 :n ticks :start
+    { | ready ! n 10000 < & ticks start - hz 100 / < & } {
+      | hz 999999 + 1000000 / waitTicks ! { | -1 stop<- } if
+      phy off 4 / @ :v fence v 4294967295 = { | -1 stop<- } if
+      v shift / radix mod radix 1 - = :ready n++
+    } while
+    flags ready [ 1 2 4 ] j @ * + :flags
+  } for flags
+} ::phyLocks

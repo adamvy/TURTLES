@@ -1,0 +1,63 @@
+// GS101 v1. One private 1 GiB bank, 4 KiB leaves. One polled owner.
+// addr is a CPU physical address. Never derive it from a device token.
+{ addr |
+  addr 0 > addr 68719476736 < & addr 4096 mod ! &
+  addr 4294967296 < addr 36507222016 >= | &
+} ::s2Ram
+// Called only for fresh privatePage storage and this bank's own table.
+// Only preallocated arena pages fully inside the Normal NC span.
+{ p n let p address :a imageBase 4096 + :vm |
+  p len p elementBytes * n = a vm 1441792 + >= &
+  a vm 6291456 + arenaLeft - n - <= & a n + imageBase 2097152 + <= & { | a } { | 0 } ifelse
+} ::s2ArenaPA
+{ :bad table index old new let index 4 / :at 1 :scale 0 :v |
+  index 0 < index 262144 >= | old 0 < | old 2 > | new 0 < | new 2 > |
+  old ! new ! = | table elementBytes 1 != | table len 65536 != | { | 0 bad<- } if
+  index 4 mod { | 0 index 4 mod 1 - { i | scale 4 * :scale } for } if
+  table at @ :v v scale / 4 mod old != { | 0 bad<- } if
+  v new old - scale * + table at :@ fence 1
+} ::s2Leaf
+// Platform must bind only an exclusively owned, denied VID1 bank and
+// synchronously make each changed leaf visible. An ambiguous result is terminal.
+{ :bad bank hw let bankStorage :owner 0 1 vector :table
+  owner address 65535 + 65536 / 65536 * :base 0 :root 0 :lost |
+  bank 0 < bank 64 >= | bank 4 >= bank 34 < & | { | 0 bad<- } if
+  base 65536 1 table view ! { | 0 bad<- } if
+  table 65536 s2ArenaPA :root root s2Ram ! root 65536 mod | { | 0 bad<- } if
+  table bank root 16 / 1 hw .bindDenied ! { | 0 bad<- } if
+  { m | m switch$
+    'healthy { self | lost ! }
+    's2Page { transport dir self | transport dir 2047 4 vector 0 self .s2Part }
+    's2Part { :reject transport dir storage part self let 0 :pa 0 :idx 2 dir - :mask 0 :live |
+      lost dir 0 != dir 1 != & | { | 0 reject<- } if
+      { op | op switch$
+        'mapPage { :fail p way me |
+          lost live | way dir != | { | 0 fail<- } if
+          p 4096 s2ArenaPA :pa pa s2Ram ! pa 1073741824 / bank != |
+          pa pa 4096 + root root 65536 + overlaps | { | 0 fail<- } if
+          pa 4096 / 262144 mod :idx p way transport .mapPage
+        }
+        'syncDevice { :fail p token way me |
+          lost { | 0 fail<- } if p token way transport .syncDevice ! { | 0 fail<- } if
+          table idx 0 mask s2Leaf ! { | 0 fail<- } if
+          1 :live table idx hw .syncLeaf ! { | 1 :lost 0 fail<- } if 1
+        }
+        'syncCpu { :fail p token way me |
+          lost live ! | { | 0 fail<- } if
+          table idx mask 0 s2Leaf ! { | 1 :lost 0 fail<- } if
+          table idx hw .syncLeaf ! { | 1 :lost 0 fail<- } if 0 :live
+          p token way transport .syncCpu
+        }
+        'unmapPage { :fail p token way me |
+          lost { | 0 fail<- } if
+          live {
+            | table idx mask 0 s2Leaf ! { | 1 :lost 0 fail<- } if
+            table idx hw .syncLeaf ! { | 1 :lost 0 fail<- } if 0 :live
+          } if p token way transport .unmapPage
+        }
+        { me | 0 }
+      end } dir storage part privatePart
+    }
+    { self | 0 }
+  end }
+} ::s2Bank

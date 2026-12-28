@@ -2,3 +2,11 @@ build/
 dist/
 node_modules/
 .DS_Store
+
+# Local Pixel lab inputs and machine-specific recovery state
+/work/
+/platform-tools/
+/recovery/
+/pixel.log
+/72-turtles-t0.rules
+/platforms/b2-inventory/

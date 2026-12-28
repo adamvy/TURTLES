@@ -1,0 +1,9 @@
+{ s expected code let 64 1 vector :rx 64 1 vector :tx |
+  s rx putText rx tx s len wifiLine
+  tx 9 @ code = tx 12 tx 8 @ bytes$ expected nl +$ prompt +$ =$ &
+} ::checkLine
+" .profile" " WiFi prerequisite missing" 2 checkLine &
+" .hold" " WiFi prerequisite missing" 2 checkLine &
+" .release" " error unknown word" 1 checkLine &
+" 7 6 * print" " 42" 0 checkLine &
+" .modes" " WiFi prerequisite missing" 2 checkLine &

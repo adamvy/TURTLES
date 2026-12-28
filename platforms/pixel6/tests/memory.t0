@@ -1,0 +1,46 @@
+0 1 vector :tree
+bootTree 96 1 tree view &
+tree validHeader &
+0 1 vector :structure
+tree 56 16 structure sliceBytes &
+structure 0 be32 1 = & structure 12 be32 9 = &
+structure 13 be32 -1 = & structure -1 be32 -1 = &
+0 1 vector :short
+tree 0 71 short sliceBytes &
+short validHeader ! &
+0 1 vector :bad
+tree 95 2 bad sliceBytes ! & tree -1 2 bad sliceBytes ! &
+tree address 1 + 2 4 bad view ! &
+-8 2 8 bad view ! &
+tree address 1 1 structure view ! &
+[ 1 ] address 0 = &
+{ let 8 4 vector :p |
+  123 p 3 :@
+  p 3 2 16 2 1 42 pixel p 6 @ 42 = &
+  p 3 2 16 3 0 5 pixel ! & p 3 @ 123 = &
+  p 3 2 16 -1 1 5 pixel ! & p 3 @ 123 = &
+  p 3 2 16 0 2 5 pixel ! & p 3 2 16 0 -1 5 pixel ! &
+  p 3 2 8 1 1 5 pixel ! & p 3 2 15 1 1 5 pixel ! &
+  p 3 2 20 0 0 5 pixel ! & p 3 2 0 0 0 5 pixel ! &
+  p 0 @ 0 = & p 6 @ 42 = &
+} ::checkPixels
+checkPixels &
+&pixel compile drop
+checkPixels &
+&validHeader compile drop
+tree validHeader & short validHeader ! &
+tree address 2 3 bad view ! &
+tree address -1 1 bad view ! &
+tree address 0 1 bad view ! &
+bad len 0 = &
+4 4 vector :owned
+0 1 vector :alias
+305419896 owned 1 :@
+owned address 4 + 1 4 alias view &
+alias 0 @ 305419896 = &
+88 alias 0 :@
+99 alias 1 :@
+owned 1 @ 88 = & owned 2 @ 0 = &
+0 1 vector :tooShort
+tree 0 39 tooShort sliceBytes &
+tooShort validHeader ! &

@@ -1,0 +1,13 @@
+// Ordinary RAM only. No console binding or physical address.
+!
+899 4 vector phyLocks -1 = &
+900 2 vector phyLocks -1 = &
+900 4 vector :phy
+8 phy 252 :@ 4 phy 899 :@ 15 phy 890 :@
+phy phyLocks 7 = &
+0 2 { i let [ 252 899 890 ] i @ :idx phy idx @ :saved |
+  4294967295 phy idx :@ phy phyLocks -1 = &
+  saved 1 - phy idx :@ phy phyLocks [ 6 5 3 ] i @ = &
+  saved phy idx :@
+} for
+0 phy 252 :@ 0 phy 899 :@ 0 phy 890 :@ phy phyLocks 0 = &

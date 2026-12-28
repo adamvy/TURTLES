@@ -1,0 +1,2 @@
+// The same tree excludes EL1's candidate but leaves EL2's free.
+handoff & preparePage imageBase 2147483648 != = &

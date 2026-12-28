@@ -1,0 +1,27 @@
+// Two disjoint fixed 512-word vectors. Include one fence between passes.
+512 4 vector :sourceWords 512 4 vector :destWords
+0 511 { i | 4294967295 i - sourceWords i :@ } for
+32 8 vector :timing 198230471 timing 0 :@
+{ :stop from into let from len 1 - :end |
+  0 end { i | from i @ into i :@ } for fence
+  0 end { i | from i @ into i @ != { | 0 stop<- } if } for fence 1
+} ::loopCopy
+{ :stop from into let from len :n 0 :j |
+  { | j n < } { | from j @ into j :@ j++ } while fence
+  0 :j { | j n < } { | into j @ from j @ != { | 0 stop<- } if j++ } while fence 1
+} ::whileCopy
+{ from into | from into copyWords } ::checkedCopy
+{ fn slot let 0 :before 0 :start 0 :ok |
+  0 destWords 511 :@
+  arenaLeft :before ticks :start sourceWords destWords fn () :ok
+  ticks start - 1000000 * tickRate / timing slot :@
+  before arenaLeft - timing slot 1 + :@
+  ok destWords 511 @ 4294966784 = &
+} ::measureCopy
+&whileCopy 1 measureCopy & &loopCopy 3 measureCopy &
+&whileCopy compileTree &whileCopy compiled? & &whileCopy 5 measureCopy &
+&loopCopy compileTree &loopCopy compiled? & &for compiled? & &loopCopy 7 measureCopy &
+&checkedCopy 9 measureCopy &
+&loopCopy 11 measureCopy & &whileCopy 13 measureCopy & &checkedCopy 15 measureCopy &
+&loopCopy 17 measureCopy & &whileCopy 19 measureCopy & &checkedCopy 21 measureCopy &
+&loopCopy entry timing 23 :@ &for entry timing 24 :@

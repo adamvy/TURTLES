@@ -1,0 +1,116 @@
+// Exclusive 4 KiB pages for API 7 rings. Only shared storage stays uncached, live DT has no PCIe
+// address translation, and the matched GS101 PCIe driver uses physical pages.
+47 8 vector :commonPages
+[ 40 32 24 24 40 ] :ringWidths
+{ m | m switch$
+  'mapPage { p way self | p 4096 s2ArenaPA }
+  'syncDevice { p addr way self | fence p 4096 s2ArenaPA addr = }
+  'syncCpu { p addr way self | fence p 4096 s2ArenaPA addr = }
+  'unmapPage { p addr way self | fence p 4096 s2ArenaPA addr = }
+  { self | 0 }
+end } :pciDirect
+47 8 vector :ringTokens
+// Extra pages are the firmware scratch space, request and response.
+// Leave everything pinned until the endpoint is stopped and the reply checked.
+1 8 vector :submitSlots 1 8 vector :completionSlots 47 8 vector :snapPages
+// ioctl_req_msg_t byte offsets 14 (input) and 16 (output), little endian.
+// Audit the packed slots before giving the device ownership.
+{ :bad slots let 0 2 vector :u |
+  slots elementBytes 4 != slots len 1280 != | { | 0 bad<- } if
+  slots address 2560 2 u view ! { | 0 bad<- } if
+  0 34 { k |
+    k 40 * k 19 >= 80 * + k 31 >= 80 * + k 32 >= 20 * + :p u p 27 + @ :inLen u p 28 + @ :outLen u p 4 + @ :space
+    inLen 4 < inLen 2008 > | inLen outLen > | outLen k ioSize != |
+    space k 21 = { | 8200 } { | 2048 } ifelse != | outLen space > | { | 0 bad<- } if
+  } for 1
+} ::slotSizes
+{ :stop domain let 0 :h 0 :token 0 4 vector :slots 4 4 vector :cursor 0 1 vector :blob |
+  domain .healthy ! commonPages 0 @ ! ! | boardInfo 3 @ 2 != | blob bootAsset ! | { | 0 stop<- } if
+  1 cursor 2 :@
+  0 46 { i |
+    46 i - :n
+    // Page 40 immediately follows 0. Pages 27..29 must remain contiguous.
+    pciDirect n 2 < n 40 = | n 45 = | n 6 >= n 26 <= & n 2 mod ! & |
+    sharedStorage n 40 = { | 1 } { | n n 0 > n 40 < & + } ifelse domain .s2Part :h
+    h ! { | 0 stop<- } if h commonPages n :@
+    n 1 = n 3 = | n 4 = | n 7 = | n 19 = | n 21 = | n 30 >= | { | h .cpuPage snapPages n :@ } if
+    n 2 = { | h .cpuPage completionSlots 0 :@ } if
+    n 6 >= n 26 <= & n 2 mod ! & {
+      | blob h .cpuPage n 6 - clmSlot ! blob h .cpuPage n 5 - clmSlot ! | { | 0 stop<- } if
+    } if
+    n 26 = { | blob h .cpuPage 22 clmSlot ! { | 0 stop<- } if
+      h .cpuPage targetJoin ! { | 0 stop<- } if
+      0 7 { k | h .cpuPage k stationOption ! { | 0 stop<- } if } for
+    } if
+    n ! {
+      | h .cpuPage address 4096 + ringTokens 40 @ != { | 0 stop<- } if
+      h .cpuPage address 1280 4 slots view ! { | 0 stop<- } if
+      // Match IOCT_RETBUF_SIZE. Each leaf is mapped and revoked separately.
+      ringTokens 27 @ 4096 + ringTokens 28 @ != ringTokens 28 @ 4096 + ringTokens 29 @ != | { | 0 stop<- } if
+      slots submitSlots 0 :@
+      0 34 { j |
+        j 22 >= { | 26 } { | j 2 / 2 * 6 + } ifelse :r
+        j 22 >= { | j 22 = { | 256 } { | j 32 < { | j 23 - 128 * 512 + } { | j 34 = { | 1664 } { | j 32 - 256 * 2560 + } ifelse } ifelse } ifelse } { | j 2 mod 2048 * } ifelse :off j 20 * j 19 >= 40 * + j 31 >= 40 * + j 32 >= 10 * + 10 + :pos j ioSize :size
+        j 19 = { | 0 3 { k |
+          slots cursor 13 51 k + ringTokens 31 k + @ 2048 0 versionSlot ! { | 0 stop<- } if
+        } for } if
+        j 31 = { | 0 3 { k |
+          slots cursor 13 55 k + ringTokens 41 k + @ 2048 0 versionSlot ! { | 0 stop<- } if
+        } for } if
+        // Reserve slot 72 for a create-flow request only after a verified M1.
+        j 32 = {
+          | cursor 0 @ 72 != cursor 2 @ 73 != | cursor 3 @ 128 != | { | 0 stop<- } if
+          73 cursor 0 :@ 74 cursor 2 :@
+        } if
+        slots cursor 11 j 9 + j 21 = { | ringTokens 27 @ 8200 } {
+          | j 23 >= {
+            | ringTokens j 33 >= { | 46 } { | j 23 - 2 / 35 + } ifelse @ j 23 - 2 mod 2048 * +
+          } { | j 20 >= { | ringTokens 30 @ j 22 = 2048 * + } { | ringTokens r 1 + @ off + } ifelse } ifelse 2048
+        } ifelse 0 versionSlot ! { | 0 stop<- } if
+        slots cursor 9 65534 ringTokens r @ off + 4 j 1 + versionSlot ! { | 0 stop<- } if
+        j ioCode slots pos 2 + :@ size slots pos 4 + :@
+        // DHD caps input at 2048 minus the 40-byte control descriptor.
+        size 2008 > { | 2008 } { | size } ifelse 65536 * j 1 + + slots pos 3 + :@
+      } for
+      slots slotSizes ! { | 0 stop<- } if
+    } if
+    h .stagePage :token token ! token 4294967296 >= | { | 0 stop<- } if
+    token ringTokens n :@
+  } for domain .healthy
+} ::stageControl
+{ :bad | 0 46 { i | commonPages i @ .publishPage ! { | 0 bad<- } if } for 1 } ::publishControl
+// The one-shot list pages are exclusively CPU-owned after the matched reply.
+{ :bad | 27 29 { i | commonPages i @ .retirePage ! { | 0 bad<- } if } for 1 } ::retireList
+{ :bad | 0 46 { i | i 27 < i 29 > | { | i 26 != commonPages i @ .cpuPage ! | { | commonPages i @ .retirePage ! { | 0 bad<- } if } if } if } for 1 } ::retireControl
+// Firmware owns the ID/type word. Host supplies address first, then two 16-bit fields.
+{ :bad records tokens let 0 2 vector :half 0 :mask |
+  records elementBytes 4 != records len 20 != | tokens len ringTokens len != |
+  records address 40 2 half view ! | { | 0 bad<- } if
+  tokens 0 @ 4096 + tokens 40 @ != { | 0 bad<- } if
+  0 4 { i |
+    records i 4 * 1 + @ records i 4 * 2 + @ | records i 4 * 3 + @ | tokens i @ s2Ram ! |
+    tokens i @ 4294967296 >= | ringWidths i @ 64 * 4096 > | { | 0 bad<- } if
+  } for
+  0 4 { i |
+    i 4 * :p tokens i @ records p 2 + :@ 0 records p 3 + :@ fence
+    i ! 64 * 64 + :items items half p 2 * 2 + :@ ringWidths i @ half p 2 * 3 + :@ fence
+    mask 2 * records p 1 + @ ringWidths i @ 65536 * items + =
+      records p 2 + @ tokens i @ = & records p 3 + @ ! & + :mask
+  } for mask { | mask } { | 32 } ifelse
+} ::setCommon
+{ :bad records |
+  0 4 { i |
+    i 4 * :p 0 records p 1 + :@ fence 0 records p 2 + :@ 0 records p 3 + :@ fence
+    records p 1 + @ records p 2 + @ | records p 3 + @ | { | 0 bad<- } if
+  } for 1
+} ::clearCommon
+// The ring directory must be disjoint from headers and all four index arrays.
+{ :bad let ipc 13 @ :a a 80 + :z |
+  a 80 sharedRange ! a z ipc 18 @ ipc 18 @ 88 + overlaps |
+  a z ipc 19 @ ipc 19 @ 60 + overlaps | { | 0 bad<- } if
+  1 4 { i |
+    ipc 13 i + @ :ptr i 3 < { | 43 } { | 4 } ifelse :n
+    ptr n ipc 4 @ indexArray ! a z ptr ptr n 1 - ipc 4 @ * 2 + + overlaps | { | 0 bad<- } if
+  } for 1
+} ::separateRings
+{ e d c | c 4 reg32 65536 mod 2 = d 4 reg32 65536 mod 2 = & e 628 reg32 64 mod 17 = & livePair & } ::stillLocal

@@ -1,0 +1,57 @@
+32 8 vector :loopStats 547344594 loopStats 0 :@
+&verifyAll entry loopStats 5 :@
+{ a b expected | a b copyWords expected = } ::agree
+8 4 vector :whole 0 4 vector :leftView 0 4 vector :rightView 0 4 vector :middle
+whole address 4 4 leftView view & whole address 16 + 4 4 rightView view &
+whole address 8 + 4 4 middle view &
+{ |
+  77 leftView 2 :@
+  leftView leftView 0 agree leftView middle 0 agree & middle leftView 0 agree &
+  leftView 2 @ 77 = & leftView rightView 1 agree & rightView 2 @ 77 = &
+  leftView whole 0 agree & 0 4 vector 0 4 vector 0 agree &
+  leftView 4 2 vector 0 agree & [ 1 2 3 4 ] leftView 0 agree &
+} ::ranges
+ranges & &copyWords compileTree ranges &
+{ lo hi let 0 :acc | lo hi { i | acc i + :acc } for acc } ::sumRange
+{ :out a b | 0 a len 1 - { i | a i @ b i @ != { | 19 out<- } if } for 7 } ::diffTest
+{ n let 0 :saved | 0 n { i | { | i } :saved } for saved } ::escapeIndex
+{ n cb | 0 n cb for } ::applyRange
+{ a b | -1 a len { i | a i @ b i :@ } for } ::boundsCopy
+{ let 0 :total 3 1 vector :a 3 2 vector :b |
+  5 4 sumRange 0 = 4 4 sumRange 4 = & -3 2 sumRange -3 = &
+  3 escapeIndex () 3 = & 5 { i | total i + :total } applyRange total 15 = &
+  511 a 2 :@ a b boundsCopy b 2 @ 255 = & b len 3 = &
+  leftView rightView diffTest 7 = & 12 rightView 3 :@
+  leftView rightView diffTest 19 = & 0 rightView 3 :@
+  a b diffTest 7 = &
+} ::cases
+cases & &sumRange compileTree &escapeIndex compileTree &applyRange compileTree
+&diffTest compileTree &boundsCopy compileTree cases &
+&diffTest entry loopStats 1 :@ &sumRange entry loopStats 2 :@
+{ fn slot let arenaLeft :before ticks :start |
+  sourceWords destWords fn () ticks start - 1000000 * tickRate / loopStats slot :@
+  before arenaLeft - loopStats slot 1 + :@
+} ::sampleLoop
+&copyWords 6 sampleLoop & &checkedCopy 8 sampleLoop &
+&copyWords 10 sampleLoop & &checkedCopy 12 sampleLoop &
+&copyWords 14 sampleLoop & &checkedCopy 16 sampleLoop &
+&copyWords 18 sampleLoop & &checkedCopy 20 sampleLoop &
+&copyWords 22 sampleLoop & &checkedCopy 24 sampleLoop &
+{ slot let arenaLeft :before | 1 8 sumRange 36 = before arenaLeft - loopStats slot :@ } ::sumCost
+26 sumCost &
+// Replace only the literal callback's shared entry using the ordinary installer.
+{ lo hi let 0 :acc | lo hi { i | acc i - :acc } for acc } ::minusRange
+{ :found fn let 0 :pc |
+  { | pc fn ops len < } { | fn ops pc @ { | { | } } handler = {
+    | fn firstOp pc 8 * + 8 + found<-
+  } if pc 2 + :pc } while 0
+} ::callback
+{ n slot let n 4 vector :a n 4 vector :b 0 :before |
+  arenaLeft :before a b loopCopy before arenaLeft - loopStats slot :@
+} ::earlyCost
+0 28 earlyCost & 1 29 earlyCost & 256 30 earlyCost & 1024 31 earlyCost &
+&minusRange compileTree 1 8 minusRange -36 = &
+&sumRange callback machineCode &minusRange callback install
+1 8 minusRange 36 = &
+&for machineCode &for install
+27 sumCost &

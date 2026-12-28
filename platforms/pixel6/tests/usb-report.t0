@@ -1,0 +1,14 @@
+// Read-only session. No eval, user-supplied address or device operation.
+{ :done rx tx n let 0 :k |
+  n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  rx 12 n bytes$ " .free" =$ { | tx 0 arenaLeft >$ message done<- } if
+  rx 12 n bytes$ " .cost" =$ { | tx 0 samples 19 @ >$ message done<- } if
+  rx 13 @ 48 - :k
+  n 2 != rx 12 @ 114 != | k 1 < | k 8 > | { | tx 2 " unknown" message done<- } if
+  tx 0 samples k @ >$ message
+} consoleFlags 0 :@
+{ let 64 1 vector :rx 64 1 vector :tx |
+  " r4" rx putText rx tx 2 consoleFlags 0 @ ()
+  tx 9 @ 0 = tx 12 tx 8 @ bytes$ " 48" nl +$ prompt +$ =$ &
+} ::replyCheck
+replyCheck &

@@ -1,0 +1,28 @@
+{ width expected let 3 width vector :v |
+  -1 v 1 :@
+  97 v 2 :@
+  9 v -1 :@
+  7 v 3 :@
+  8 v 1000000 :@
+  v len 3 = v 0 @ 0 = &
+  v 1 @ expected = & v 2 @ 97 = &
+  v -1 @ 0 = & v 3 @ 0 = &
+  v 97 indexOf 2 = &
+} ::packed
+{ |
+  1 255 packed 2 65535 packed &
+  4 4294967295 packed & 8 -1 packed &
+} ::widths
+widths &
+&packed compile drop
+&packed compiled? & widths &
+{ a |
+  77 a 4 :@
+  a 4 @ 77 = a 3 @ 0 = & a len 5 = & a 5 @ 0 = &
+} ::grow
+[ ] grow &
+&grow compile drop
+[ ] grow &
+0 1 vector :empty
+7 empty 0 :@
+empty len 0 = & empty 0 @ 0 = &

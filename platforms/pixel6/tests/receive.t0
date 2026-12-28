@@ -1,0 +1,20 @@
+// Local word images test parser bounds. Count writes here do not auto-subtract.
+preparePage &
+456 4 vector :regs
+regs address 456 4 udc view &
+3 regs 195 :@ takeEvents ! &
+516 regs 195 :@ takeEvents ! &
+16 regs 6 :@ 4 regs 195 :@ takeEvents ! &
+0 regs 6 :@ 127 rxState 1 :@ 257 eventPage 127 :@ 513 eventPage 0 :@
+64 eventPage 1 :@ 12 regs 195 :@
+takeEvents & rxState 1 @ 2 = & rxState 2 @ & rxState 3 @ & rxState 4 @ &
+0 regs 195 :@ 0 rxState 4 :@ receiveSetup & rxState 4 @ ! &
+4 1 0 0 epCommand -1 = & 0 1 0 0 epCommand -1 = &
+2817 eventPage 2 :@ 4 regs 195 :@ takeEvents ! &
+0 rxState 5 :@ 1 rxState 8 :@ 2 rxState 0 :@
+66 eventPage 3 :@ 8384 eventPage 4 :@ 8 regs 195 :@
+takeEvents & rxState 4 @ & rxState 0 @ ! & rxState 9 @ 1 = &
+8386 eventPage 5 :@ 4 regs 195 :@ takeEvents & rxState 9 @ 2 = &
+2 rxState 0 :@ 0 rxState 4 :@ 0 rxState 8 :@ 1 rxState 10 :@ 6 rxState 11 :@ 1 rxState 16 :@
+257 eventPage 6 :@ 4 regs 195 :@ takeEvents & rxState 16 @ ! & rxState 0 @ 2 = &
+257 eventPage 7 :@ 4 regs 195 :@ takeEvents ! &

@@ -1,0 +1,89 @@
+// USB 2.0 device side. Only completed CPU-owned buffers cross this boundary.
+{ q i | q i @ q i 1 + @ 256 * + } ::le16
+{ bytes limit dst let bytes len :n |
+  n limit > { | limit :n } if
+  0 n 1 - { i | bytes i @ dst i :@ } for n
+} ::usbReply
+{ :bad s let 0 1 vector :b |
+  s len 1 < s len 30 > | { | 0 bad<- } if
+  s 8 + s len 1 b view drop
+  0 b len 1 - { i | b i @ 32 < b i @ 126 > | { | 0 bad<- } if } for
+  [ b len 2 * 2 + 3 0 b len 1 - { i | b i @ 0 } for ]
+} ::usbText
+{ type packet power |
+  [ 9 type 32 0 1 1 0 128 power 9 4 0 0 2 255 84 2 0
+    7 5 1 2 packet 256 mod packet 256 / 0
+    7 5 129 2 packet 256 mod packet 256 / 0 ]
+} ::usbConfig
+
+// One attachment owns the numeric stack. Reset/disconnect require drained I/O.
+// Caller supplies an assigned identity and bus power in 2 mA units.
+{ :invalid vid pid serial power let serial usbText :id
+  0 :packet 0 :addr 0 :cfg 0 :commit 0 :busy 0 :dispatch 0 :fault
+  2 1 vector :halt 64 1 vector :rx 64 1 vector :tx
+  [ 18 1 0 2 0 0 0 64 vid 256 mod vid 256 / pid 256 mod pid 256 / 0 2 0 1 2 1 ] :device
+  " TURTLES T0" usbText :product |
+  id ! vid 1 < | vid 65535 >= | pid 1 < | pid 65535 > | power 1 < | power 250 > |
+  { | 0 invalid<- } if
+  { m | m switch$
+    'resetBus { size self |
+      clear 0 :addr 0 :cfg 0 :commit 0 :busy 0 :dispatch 0 :fault
+      0 halt 0 :@ 0 halt 1 :@
+      size 64 = size 512 = | { | size } { | 0 } ifelse :packet
+    }
+    'disconnect { self | 0 self .resetBus }
+    'deviceAddress { self | addr }
+    'configured { self | cfg }
+    'setup { :answer q count dst self let 0 :kind 0 :req 0 :v 0 :idx 0 :n 0 :ep 0 :desc |
+      0 :commit
+      packet ! count 8 != | q len 8 != | q elementBytes 1 != |
+      dst len 64 < | dst elementBytes 1 != | { | -1 answer<- } if
+      q 0 @ :kind q 1 @ :req q 2 le16 :v q 4 le16 :idx q 6 le16 :n
+      idx 1 = idx 129 = | :ep
+      kind 128 = req 6 = & {
+        | idx 0 = {
+          | v switch
+            256 { | device } 512 { | 2 packet power usbConfig }
+            768 { | [ 4 3 9 4 ] } 1536 { | [ 10 6 0 2 0 0 0 64 1 0 ] }
+            1792 { | 7 576 packet - power usbConfig } { | 0 }
+          end () :desc
+        } if
+        idx 1033 = { | v 769 = { | product :desc } if v 770 = { | id :desc } if } if
+        desc { | desc n dst usbReply answer<- } if -1 answer<-
+      } if
+      kind 0 = req 5 = & cfg ! & idx ! & n ! & v 128 < & { | { | v :addr } :commit 0 answer<- } if
+      addr ! { | -1 answer<- } if
+      kind 128 = req 8 = & v ! & idx ! & n 1 = & { | cfg dst 0 :@ 1 answer<- } if
+      kind 0 = req 9 = & idx ! & n ! & v 2 < & busy ! & fault ! & {
+        | { | clear v :cfg 0 halt 0 :@ 0 halt 1 :@ v { | session } { | 0 } ifelse :dispatch } :commit
+        0 answer<-
+      } if
+      req 0 = v ! & n 2 = & {
+        | kind 128 = idx ! & kind 129 = idx ! & cfg & |
+        kind 130 = idx 0 = idx 128 = | ep cfg & | & | {
+          | ep { | halt idx 128 / @ } { | 0 } ifelse dst 0 :@ 0 dst 1 :@ 2 answer<-
+        } if
+      } if
+      cfg ! { | -1 answer<- } if
+      kind 129 = req 10 = & v ! & idx ! & n 1 = & { | 0 dst 0 :@ 1 answer<- } if
+      kind 1 = req 11 = & v ! & idx ! & n ! & busy ! & {
+        | { | 0 halt 0 :@ 0 halt 1 :@ } :commit 0 answer<-
+      } if
+      kind 2 = req 1 = req 3 = | & ep & v ! & n ! & busy ! & {
+        | { | req 3 = halt idx 128 / :@ } :commit 0 answer<-
+      } if -1
+    }
+    'statusDone { success self | success commit & { | commit () } if 0 :commit }
+    'canReceive { self | cfg busy ! & fault ! & commit ! & halt 0 @ ! & halt 1 @ ! & }
+    'outDone { data count self |
+      self .canReceive {
+        | count 64 = data len count >= & data len packet <= & data elementBytes 1 = & {
+          | data rx copyRecord rx tx count dispatch () 64 = :busy
+          busy { | tx } { | 1 :fault 0 } ifelse
+        } { | 1 :fault 0 } ifelse
+      } { | 0 } ifelse
+    }
+    'inDone { count self | busy ! count 64 != | { | 1 :fault } if 0 :busy }
+    { self | -1 }
+  end }
+} ::usbDevice

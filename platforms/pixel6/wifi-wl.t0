@@ -1,0 +1,41 @@
+// Google dhd_custom_google.c WL_REG_ON, 200 ms startup, PERST low for the startup delay.
+// Observe the GPIO, never infer device presence from the output latch.
+1 1 vector :wlTried
+1 8 vector :offInfo
+{ :stop reset wlan action let 0 :result 0 :data 0 :start 1 :ok 0 :startupTicks tickRate :hz |
+  reset 4 has32 wlan 4 has32 & ! wlTried 0 @ | { | 0 stop<- } if
+  hz 1000000 < hz 1000000000 > | reset wlan heldLow ! | { | 0 stop<- } if
+  wlan 4 reg32 :data data 4 / 2 mod { | 0 stop<- } if
+  1 wlTried 0 :@
+  data 4 + wlan 1 :@ fence ticks :start
+  0 19 { i |
+    wlan 4 reg32 4 / 2 mod ! reset 0 reg32 16 mod 1 != | reset 4 reg32 2 mod | { | 0 :ok } if
+    ok { | hz 99 + 100 / waitTicks :ok } if
+  } for
+  ticks start - :startupTicks
+  ok startupTicks hz 5 / >= & {
+    | 1 linkInfo 0 :@
+    reset wlan heldReset { | startupTicks 1000000 * hz / action () :result result download 7 :@ } if
+    0 linkInfo 0 :@
+  } if
+  wlan 4 reg32 :data
+  1 offInfo 0 :@
+  data 4294967295 = data 4 / 2 mod ! | { | 0 stop<- } if
+  data 4 - wlan 1 :@ fence
+  2 offInfo 0 :@ 0 :tries
+  { | tries 8 < reset wlan heldLow ! & } { | hz 9999 + 10000 / waitTicks ! { | 0 stop<- } if tries++ } while
+  3 tries + offInfo 0 :@
+  reset wlan heldLow ok & startupTicks hz 5 / >= & ! { | 0 stop<- } if
+  20 tries + offInfo 0 :@
+  result
+} ::withWlan
+{ reset wlan | reset wlan { us | us } withWlan } ::wlInterval
+{ :stop action let 0 4 vector :reset 0 4 vector :wlan |
+  340000768 2 4 reset view 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  reset wlan { us | action () } withWlan
+} ::wlHost
+{ :stop b let 0 4 vector :reset 0 4 vector :wlan |
+  calInfo 3 @ 5 != b 0 hostPads 9011 != | 25 powerStage 1 != | { | 0 stop<- } if
+  340000768 2 4 reset view 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  reset wlan wlInterval
+} ::wlStartCheck

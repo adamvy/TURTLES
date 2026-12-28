@@ -1,0 +1,51 @@
+// Only for platform-owned, powered, aligned register windows. No address binding.
+// Byte offsets are relative to CMU_HSI0, PHY or DWC3 globals (core + 0xc100).
+{ bank last | bank elementBytes 4 = bank len last 4 / > & bank address 4 mod 0 = & } ::has32
+{ bank offset | bank offset 4 / @ fence } ::reg32
+
+// Match the observed reference mux and suspend, early bus, USB2 and core gates.
+// Enable bits do not certify a running clock or grant PHY access.
+{ :stop cmu |
+  cmu 8312 has32 ! { | 0 stop<- } if
+  cmu 4100 reg32 1 = cmu 8196 reg32 2097152 = &
+  cmu 8304 reg32 2097152 = & cmu 8308 reg32 2097152 = &
+  cmu 8312 reg32 2097152 = &
+} ::usbClocks
+
+// GS101 UTMI enable step inside an already owned reset. External role switch.
+// Caller holds supplies, PHY access clocks, QACTIVE and reset throughout.
+{ :stop phy let 0 :u 0 :h 0 :r |
+  phy 84 has32 ! { | 0 stop<- } if
+  phy 4 reg32 :r r 4294967295 = r 256 / 2 mod 1 != | { | 0 stop<- } if
+  phy 32 reg32 :r
+  r 4096 / 4 mod 3 != r 4 / 4 mod 3 != | r 4294967295 = | { | 0 stop<- } if
+  phy 80 reg32 :u phy 84 reg32 :h
+  u 4294967295 = h 4294967295 = | { | 0 stop<- } if
+  u u 16 mod - phy 20 :@ fence
+  h h 256 / 4 mod 256 * - 768 + phy 21 :@ fence
+  phy 80 reg32 16 mod 0 = phy 84 reg32 256 / 4 mod 3 = &
+} ::enableUTMI
+
+8 1 vector :haltChecks
+// D9 / S10 USB31 1.80a profile. Check role before device registers.
+// A halted snapshot does not retire requests or convey buffer ownership.
+{ :stop g let 0 :ctl 0 :sts |
+  0 haltChecks 0 :@
+  g 1568 has32 ! { | 0 stop<- } if
+  g 32 reg32 858861872 != { | 0 stop<- } if
+  g 160 reg32 825765930 != g 64 reg32 1075855370 != | { | 0 stop<- } if
+  g 68 reg32 16983173 != g 76 reg32 272760966 != | { | 0 stop<- } if
+  g 16 reg32 :ctl ctl 2048 / 8 mod 4 != ctl 2 / 2 mod | { | 0 stop<- } if
+  g 24 reg32 :sts
+  sts 4 mod sts 16 / 128 mod | { | 0 stop<- } if
+  1 haltChecks 0 :@
+  g 1540 reg32 :ctl g 1548 reg32 :sts
+  ctl 2147483648 < haltChecks 1 :@
+  ctl 536870912 / 4 mod 0 = ctl 65536 / 4 mod 0 = & haltChecks 2 :@
+  sts 16777216 / 4 mod 0 = sts 536870912 / 2 mod 0 = & haltChecks 3 :@
+  sts 4194304 / 4 mod 3 = haltChecks 4 :@
+  sts 131072 / 2 mod haltChecks 5 :@
+  g 1544 reg32 0 = haltChecks 6 :@
+  g 1568 reg32 0 = haltChecks 7 :@
+  haltChecks 0 indexOf -1 =
+} ::peripheralHalted

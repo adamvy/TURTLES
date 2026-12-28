@@ -1,0 +1,11 @@
+2 4 vector :rst 2 4 vector :wl
+1 rst 0 :@ 256 wl 0 :@
+8 phy 252 :@ 4 phy 899 :@ 15 phy 890 :@
+phy rst wl heldLocks 7 = &
+phy 1 4 vector wl heldLocks -1 = &
+phy rst 2 2 vector heldLocks -1 = &
+1 rst 1 :@ phy rst wl heldLocks -1 = & 0 rst 1 :@
+4 wl 1 :@ phy rst wl heldLocks -1 = & 0 wl 1 :@
+0 wl 0 :@ phy rst wl heldLocks -1 = & 256 wl 0 :@
+0 phy 899 :@ phy rst wl heldLocks 5 = &
+rst 1 @ wl 1 @ | ! &

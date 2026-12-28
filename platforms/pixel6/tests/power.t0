@@ -1,0 +1,13 @@
+wifiNodes 11 @ 2 = &
+bootEL 1 = bootEL 2 = | &
+2 8 vector :calls
+{ bit | calls 0 @ 1 + calls 0 :@ bit calls 1 :@ 0 } ::fakeRequest
+{ up | calls 1 @ 1 + } ::fakeRead
+&fakeRequest &fakeRead powerCycle 21 = & calls 0 @ 2 = & calls 1 @ 0 = &
+&fakeRequest &fakeRead powerCycle -1 = & calls 0 @ 2 = &
+0 powerTest 0 :@
+{ bit | bit fakeRequest drop 22 } &fakeRead powerCycle 10000000022 = & calls 0 @ 3 = &
+0 powerTest 0 :@
+{ bit | bit fakeRequest drop bit ! } &fakeRead powerCycle 20000000001 = & calls 0 @ 5 = &
+0 powerTest 0 :@
+&fakeRequest { up | 0 } powerCycle 0 = & calls 0 @ 7 = & calls 1 @ 0 = &

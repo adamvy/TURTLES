@@ -1,0 +1,9 @@
+// Twelve elapsed microsecond readings and remaining arena bytes.
+13 8 vector :stamps
+{ tx let 0 4 vector :w |
+  tx address 12 + 13 4 w view {
+    | arenaLeft w 0 :@
+    1 12 { i | stamps i @ stamps 0 @ - 1000000 * tickRate / w i :@ } for
+    52 tx 8 :@
+  } if
+} ::giveTiming

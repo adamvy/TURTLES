@@ -1,0 +1,9 @@
+4 4 vector :pins 2 4 vector :wlan 1 4 vector :soft
+{ | calPhy calPcs calReset pins wlan soft calibrate } ::cycle
+1 pins 0 :@ 256 wlan 0 :@ 2 soft 0 :@ 0 calPcs 2 :@
+8 calPhy 252 :@ 4 calPhy 899 :@ 15 calPhy 890 :@
+4 wlan 1 :@ cycle 0 = & 0 wlan 1 :@
+cycle 17 = & calInfo 0 @ 2 = & pins wlan padFields 9011 = &
+calPhy 256 @ 128 / 2 mod ! & cycle 0 = &
+1 pins 0 :@ 0 pins 2 :@ 0 pins 3 :@ 0 calPhy 899 :@ 0 calInfo 0 :@
+cycle 15 = & calInfo 0 @ 0 = & pins wlan heldLow &

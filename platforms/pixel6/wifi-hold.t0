@@ -1,0 +1,29 @@
+// Preload an already low GPIO latch, only from input. Preserve the other pins.
+{ :stop bank shift bit let bank 0 reg32 :mode bank 4 reg32 :data |
+  mode shift / 16 mod data bit / 2 mod | { | 0 stop<- } if
+  fence data bank 1 :@ fence
+  bank 4 reg32 bit / 2 mod bank 0 reg32 mode != | { | 0 stop<- } if
+  mode shift + bank 0 :@ fence
+  bank 0 reg32 mode shift + = bank 4 reg32 bit / 2 mod ! &
+} ::driveLow
+21 8 vector :linkInfo
+{ reset wlan | reset 0 reg32 16 mod 1 = reset 4 reg32 2 mod ! &
+  wlan 0 reg32 256 / 16 mod 1 = & wlan 4 reg32 4 / 2 mod linkInfo 0 @ = &
+} ::heldReset
+{ reset wlan | linkInfo 0 @ ! reset wlan heldReset & } ::heldLow
+{ :stop let 0 4 vector :reset 0 4 vector :wlan |
+  0 9 { i | signals i @ 2 != { | 0 stop<- } if } for
+  10 13 { i | signals i @ 1 != { | 0 stop<- } if } for
+  340000768 2 4 reset view 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  2 signals 16 :@
+  reset 0 reg32 16 mod reset 4 reg32 2 mod | { | 0 stop<- } if
+  2 signals 17 :@
+  wlan 256 4 driveLow ! { | 0 stop<- } if
+  2 signals 18 :@
+  reset 1 1 driveLow ! { | 0 stop<- } if
+  2 signals 19 :@
+  0 3 { i |
+    reset wlan heldLow ! { | 0 stop<- } if
+    2 signals i 20 + :@
+  } for 1
+} ::holdRoot

@@ -1,0 +1,7 @@
+{ let 64 1 vector :rx 64 1 vector :tx session :dispatch |
+  { | 1 } {
+    | rx address receiveTest
+    rx tx 64 dispatch () 64 = { | tx address sendTest } if
+  } while
+} ::servePipe
+{ | servePipe } if

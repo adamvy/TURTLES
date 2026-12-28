@@ -1,0 +1,23 @@
+6 4 vector :ack 10 ack 0 :@ 65534 ack 1 :@ 1 ack 3 :@
+6 4 vector :doneMsg 12 doneMsg 0 :@ 7 doneMsg 1 :@ 2752516 doneMsg 3 :@ 1 doneMsg 4 :@
+sender receiver 0 42 versionExchange ! & sender receiver 7 65536 versionExchange ! &
+sender receiver 7 42 versionExchange :callV
+ack callV .versionAck ! & callV .versionValue -1 = &
+callV .submitVersion :posts posts len 30 = & posts 4 @ 4096 = & posts 5 @ 1 = &
+posts 16 @ 8192 = & posts 10 @ 41943049 = & callV .submitVersion ! &
+toLog 0 @ fromLog 0 @ != & toLog 1 @ 2 = & fromLog 1 @ 2 = &
+doneMsg callV .versionDone ! & 1 ack 2 :@ ack callV .versionAck ! & 0 ack 2 :@
+ack callV .versionAck & ack callV .versionAck ! & toLog 1 @ 0 = & fromLog 1 @ 2 = &
+2 down 0 :@ callV .versionValue -1 = & 8 doneMsg 1 :@ doneMsg callV .versionDone ! &
+7 doneMsg 1 :@ 2686980 doneMsg 3 :@ doneMsg callV .versionDone ! & 2752516 doneMsg 3 :@
+doneMsg callV .versionDone & callV .versionValue 2 = & doneMsg callV .versionDone ! &
+fromLog 1 @ 0 = & fromLog 2 @ 3 = & fromLog 3 @ 1 = &
+1 toLog 4 :@ sender receiver 7 43 versionExchange :noMap
+noMap .submitVersion ! & fromLog 1 @ 0 = & 0 toLog 4 :@
+8192 0 down fromLog shadowMap :collision
+sender collision 7 44 versionExchange :sameToken
+sameToken .submitVersion ! & toLog 1 @ 0 = & fromLog 1 @ 0 = &
+sender receiver 7 42 versionExchange :noSync
+noSync .submitVersion len 30 = & ack noSync .versionAck &
+1 fromLog 6 :@ doneMsg noSync .versionDone ! & noSync .versionValue -1 = &
+fromLog 1 @ 2 = & noSync .submitVersion ! &

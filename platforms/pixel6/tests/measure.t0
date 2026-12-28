@@ -1,0 +1,21 @@
+48 1 vector :ptk 64 1 vector :outKeys
+{ | testPMK testAP testSTA testAN testSN ptk pairwiseKeys } ::calcOne
+{ | ptk testTwo 0 keyMic 0 15 { i | testTwo 95 i + @ testMIC i @ = & } for } ::calcTwo
+{ | ptk testThree testRSN outKeys verifyGroup 20 52 { i | outKeys i @ testAnswer i @ = & } for } ::calcThree
+{ | ptk testFour 0 keyMic 0 15 { i | testFour 95 i + @ testAnswer i 4 + @ = & } for } ::calcFour
+{ :done rx tx n let 0 :fn 0 :t 0 :ok |
+  n ! { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  rx 12 n bytes$ switch$
+    '.first &calcOne '.second &calcTwo '.third &calcThree '.last &calcFour
+    '.free 1 '.cache 7 '.before 8 '.on 9 '.compileUs 2 '.unwrapUs 3
+    0 end :fn
+  fn 2 = { | tx 0 compileUs >$ message done<- } if
+  fn 3 = { | tx 0 kwTimer 0 @ >$ message done<- } if
+  fn 8 = { | tx 0 imageBase 372744 + fetch64 >$ message done<- } if
+  fn 9 = { | tx 0 cacheOn 5 bitAnd >$ message done<- } if
+  fn 7 = { | tx 0 imageBase 372736 + fetch64 5 bitAnd >$ message done<- } if
+  fn 1 = { | tx 0 arenaLeft >$ message done<- } if
+  fn ! { | tx 2 " unknown" message done<- } if
+  ticks :t fn () :ok ticks t - 1000000 * tickRate / :t
+  tx 0 ok { | t } { | 0 } ifelse >$ message
+} consoleFlags 0 :@

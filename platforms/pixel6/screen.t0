@@ -1,0 +1,48 @@
+// Check both previously identified scanout banks before using inherited RAM.
+{ b i | b i @ fence } ::sample
+{ b i let b i 2 + sample :fmt b i 20 + sample :comp |
+  b i 16 + sample scan = b i 4 + sample 157287480 = &
+  b i 5 + sample 0 = & b i 6 + sample 157287480 = &
+  fmt 128 mod 0 = & fmt 256 / 128 mod 0 = &
+  comp 65536 / 2 mod 0 = & comp 1048576 / 16 mod 0 = &
+} ::planeOK
+{ b t let t 0 sample :v |
+  b 0 planeOK b 256 planeOK &
+  v 12384 = v 12385 = | v 12400 = | v 12401 = | &
+  { | v } { | 0 } ifelse
+} ::ready
+
+// Five 22-bit rows for T0 42. Each tile is 24x24 pixels.
+// A single 64-bit vector element covers two adjacent BGRA pixels.
+[ 4092207 559393 559599 559144 553007 ] :letters
+{ c | c 4294967296 * c + } ::pair
+4278653992 pair :navy
+4282643651 pair :mint
+4294956632 pair :gold
+{ surface let 0 :y 0 :col 0 :mask 0 :ink 0 :at 0 :last |
+  { | y 168 < } {
+    | y 24 / 1 - :mask
+    mask 0 >= mask 5 < & { | letters mask @ 2 * } { | 0 } ifelse :mask
+    y 1116 + 540 * 414 + :at
+    0 :col
+    { | col 24 < } {
+      | mask 2 mod { | col 10 > { | mint } { | gold } ifelse } { | navy } ifelse :ink
+      mask 2 / :mask
+      at 12 - :last
+      { | at last > } { | at-- ink surface at :@ } while
+      col++
+    } while y++
+  } while fence
+} ::draw
+{ :exit let 0 1 vector :banks 0 1 vector :trigger 0 1 vector :surface 0 :old |
+  handoff ! { | 0 exit<- } if
+  rdma 277 4 banks view ! { | 0 exit<- } if
+  decon 48 + 1 4 trigger view ! { | 0 exit<- } if
+  banks trigger ready :old old ! { | 0 exit<- } if
+  scan 1296000 8 surface view ! { | 0 exit<- } if
+  surface draw
+  banks trigger ready old != { | 0 exit<- } if
+  old 12385 != { | 12385 trigger 0 :@ fence } if
+  trigger 0 sample 12385 =
+} ::light
+{ | light } { | 0 } ifelse

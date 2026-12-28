@@ -1,0 +1,60 @@
+1034 4 vector :el 721 4 vector :db
+1 bank 0 :@ 0 bank 1 :@ 256 wl 0 :@ 85 wl 1 :@
+1 linkInfo 0 :@
+4194320 db 28 :@ 36 db 31 :@ 2 el 212 :@
+4 db 1 :@ el db bank wl tryPort ! & linkInfo 1 @ 1 = &
+0 db 1 :@ 17 db 31 :@ el db bank wl tryPort ! & linkInfo 1 @ 2 = & 36 db 31 :@
+0 db 1 :@ 16 el 157 :@ el db bank wl tryPort ! & linkInfo 1 @ 3 = &
+0 el 157 :@ el db bank wl tryPort ! & linkInfo 1 @ 6 = &
+bank wl heldReset & el 0 @ 0 = & db 40 @ 2 = &
+17 el 157 :@ 1179648 db 32 :@ el db pollL0 &
+linkInfo 2 @ 17 = & linkInfo 3 @ 2 = & linkInfo 4 @ 1 = &
+4294967295 el 157 :@ el db pollL0 ! &
+0 linkInfo 0 :@ 81 wl 1 :@ 0 wlTried 0 :@
+bank wl { us | 0 :elapsed bank wl heldReset us 200000 >= & } withWlan &
+bank wl heldLow &
+7 4 vector :atu 2 4 vector :ep
+17 el 157 :@ 1145115876 ep 0 :@ 123 db 6 :@ 8 atu 2 :@
+el db atu ep cfgTrial & linkInfo 11 @ 4 = & linkInfo 8 @ 5348 = & linkInfo 9 @ 17473 = &
+db 6 @ 123 = & atu 2 @ 8 = & atu 1 @ 0 = &
+0 linkInfo 11 :@ 2147483648 atu 1 :@ el db atu ep cfgTrial ! & linkInfo 11 @ 0 = &
+0 atu 1 :@ 4294967295 ep 0 :@ el db atu ep cfgTrial ! & linkInfo 11 @ 3 = &
+db 6 @ 123 = & atu 2 @ 8 = & atu 1 @ 0 = &
+0 linkInfo 11 :@ el db atu 1 4 vector cfgTrial ! & linkInfo 11 @ 0 = &
+4294934532 4 barBytes 32768 = & 4290773004 12 barBytes 4194304 = &
+4294934516 4 barBytes ! & 4294967295 4 barBytes ! &
+8 4 vector :pbar 4 pbar 4 :@ 4 pbar 1 :@ pbar 4 13 sizeBar ! &
+0 pbar 1 :@ pbar 4 13 sizeBar ! & pbar 4 @ 4 = & pbar 5 @ 0 = &
+33 4 vector :ccfg 1 4 vector :cmem 4 ccfg 4 :@ 4 ccfg 6 :@ 148361 cmem 0 :@
+4 linkInfo 13 :@ 65536 linkInfo 14 :@ 4 linkInfo 15 :@ 4194304 linkInfo 16 :@
+el db atu ccfg cmem chipTrial & linkInfo 17 @ 5 = & linkInfo 19 @ 2 = &
+ccfg 1 @ 0 = & db 1 @ 0 = & atu 1 @ 0 = & atu 2 @ 8 = & ccfg 4 @ 4 = & ccfg 6 @ 4 = &
+0 cmem 0 :@ el db atu ccfg cmem chipTrial ! & ccfg 1 @ 0 = & atu 2 @ 8 = &
+0 linkInfo 17 :@ 4 ccfg 1 :@ el db atu ccfg cmem chipTrial ! & linkInfo 17 @ 0 = &
+4 linkInfo 12 :@ 0 ccfg 1 :@ 148361 cmem 0 :@
+el db atu ccfg cmem chipTrial & linkInfo 20 @ 4194304 = &
+ccfg 1 @ 0 = & ccfg 6 @ 4 = & atu 2 @ 8 = & db 8 @ 0 = &
+896 4 vector :rom 1274562305 rom 0 :@ 16777217 rom 1 :@ 5 rom 2 :@
+1274562817 rom 3 :@ 1 rom 4 :@ 1274559489 rom 5 :@ 33554433 rom 6 :@ 15 rom 7 :@
+rom romPairs & romInfo 1 @ 8 = & romInfo 2 @ 2 = & romInfo 3 @ 1 = & romInfo 4 @ 3 = &
+895 4 vector romPairs ! & 0 rom 1 :@ rom romPairs ! &
+268435456 rom 0 :@ 403718144 rom 63 :@ 3 linkInfo 19 :@ 5 linkInfo 12 :@ el ccfg rom readRom ! & ccfg 32 @ 0 = &
+402657285 rom 0 :@ 403710085 rom 1 :@ rom 0 524801 2 describeCore &
+corePages 2 @ 1 = & corePages 3 @ 258 = &
+15 rom 1 :@ rom 0 524801 2 describeCore ! &
+1537 4 vector :sram sram coreUp ! & 1 sram 1282 :@ 1 sram 1536 :@ sram coreUp ! &
+0 sram 1536 :@ sram coreUp & 98 sram 0 :@ 7 sram 4 :@ 63 sram 16 :@
+sram bankGeometry & ramInfo 3 @ 2 = & ramInfo 4 @ 3 = & ramInfo 5 @ 1048576 = & sram 4 @ 7 = &
+4294967295 sram 16 :@ sram bankGeometry ! & sram 4 @ 7 = &
+1538 4 vector :idleRam 1 idleRam 1537 :@ idleRam wakeRam ! & idleRam 1536 @ 0 = &
+0 idleRam 1537 :@ idleRam wakeRam & idleRam coreUp & idleRam wakeRam ! &
+2171 4 vector :backplane 131072 backplane 2170 :@ backplane requestArm &
+backplane 32 resetAi & backplane 1282 @ 33 = & backplane 1536 @ 0 = &
+0 2048 withinRam & 2752508 4 withinRam & 2752508 5 withinRam ! & 2097151 2 withinRam ! &
+512 4 vector :cf 512 4 vector :ct 4294967295 cf 511 :@ cf ct copyChunk & ct 511 @ 4294967295 = &
+cf 511 4 vector copyChunk ! &
+ct ct copyWords ! & ct 512 1 vector copyWords ! & ct 511 4 vector copyWords ! &
+0 4 vector :overA 0 4 vector :overB ct address 4 4 overA view & ct address 4 + 4 4 overB view &
+overA overB copyWords ! & overB overA copyWords ! &
+2097152 52 sharedRange & 2097153 52 sharedRange ! & 4194300 52 sharedRange ! &
+4194304 60 sharedRange & 4828136 4 sharedRange ! & 4294967295 4 sharedRange ! &

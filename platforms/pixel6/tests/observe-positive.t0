@@ -1,0 +1,7 @@
+{ s n code expected let 64 1 vector :rx 64 1 vector :tx |
+  s rx putText rx tx n consoleFlags 0 @ () tx 9 @ code = tx 12 tx 8 @ bytes$ expected nl +$ prompt +$ =$ &
+} ::reportCheck
+" .enabled" 8 2 " prerequisite missing" reportCheck &
+" .flags" 6 0 " 0" reportCheck &
+" .nope" 5 2 " unknown" reportCheck &
+&copyWords compiled? &

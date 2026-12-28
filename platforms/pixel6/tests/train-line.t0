@@ -1,0 +1,7 @@
+0 pwrMock 0 :@
+0 powerTest 0 :@ 0 wlTried 0 :@ 0 calInfo 3 :@ 0 linkInfo 1 :@
+1 bank 0 :@ 0 bank 2 :@ 0 bank 3 :@ 0 wl 1 :@
+0 4 vector :cfg 343932928 721 4 cfg view &
+4194320 cfg 28 :@ 36 cfg 31 :@
+bootBlob 87 wifiStatus :resultLine resultLine 171 = & linkInfo 12 @ 11 = &
+linkInfo 1 @ 6 = & calInfo 3 @ 5 = & bank wl heldLow & pwrMock 0 @ 0 = &

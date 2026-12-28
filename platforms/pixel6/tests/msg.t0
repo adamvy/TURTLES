@@ -1,0 +1,18 @@
+// Synthetic tokens only. No host address is resolved.
+30 4 vector :queue 4 4 vector :cursor 1 cursor 2 :@
+queue cursor 11 7 4294971392 2048 0 versionSlot &
+queue 0 @ 25165835 = & queue 1 @ 7 = & queue 2 @ 2048 = &
+queue 4 @ 4096 = & queue 5 @ 1 = & queue 9 @ 0 = &
+queue cursor 9 65534 8192 4 42 versionSlot &
+queue 10 @ 41943049 = & queue 11 @ 65534 = & queue 12 @ 1 = &
+queue 13 @ 262186 = & queue 14 @ 4 = & queue 16 @ 8192 = &
+queue cursor 11 7 4096 2048 0 versionSlot ! & cursor 0 @ 2 = &
+2 cursor 1 :@ 252 cursor 2 :@
+queue cursor 11 7 68719476728 2048 0 versionSlot ! & cursor 2 @ 252 = &
+queue cursor 11 7 4096 2048 0 versionSlot & cursor 2 @ 0 = &
+queue cursor 9 65534 8192 4 43 versionSlot & queue 0 @ 9 = & queue 5 @ 0 = &
+6 4 vector :replyMsg 12 replyMsg 0 :@ 7 replyMsg 1 :@ 2752516 replyMsg 3 :@ 1 replyMsg 4 :@
+replyMsg 7 42 versionReply & replyMsg 7 41 versionReply ! & replyMsg 8 42 versionReply ! &
+1 replyMsg 2 :@ replyMsg 7 42 versionReply ! & 5 4 vector 7 42 versionReply ! &
+4294901760 replyMsg 2 :@ replyMsg 7 42 versionReply &
+4294901761 replyMsg 2 :@ replyMsg 7 42 versionReply ! &

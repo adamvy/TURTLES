@@ -1,0 +1,24 @@
+// Last strip. A full-width gold mark precedes the single status read.
+{ surface x c let 0 :y 0 :j 0 :p |
+  { | y 12 < } {
+    | 1800 y + 540 * x + :p 0 :j
+    { | j 60 < } { | c surface p j + :@ j++ } while y++
+  } while fence
+} ::stamp
+{ :stop surface let 0 4 vector :reset 0 4 vector :wlan 0 4 vector :mask
+  tickRate :hz 0 :t 0 :v |
+  0 9 { i | signals i @ 2 != { | 0 stop<- } if } for
+  32 39 { i | signals i @ 2 != { | 0 stop<- } if } for
+  signals 25 @ 1 != signals 27 @ 2 != | hz 0 <= | { | 0 stop<- } if
+  340000768 2 4 reset view 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  340918288 1 4 mask view ! { | 0 stop<- } if
+  surface 540 130 1800 60 12 4294967295 pair 4294901760 pair 4278190335 pair armTerminal !
+  { | 0 stop<- } if
+  reset wlan heldLow ! { | 0 stop<- } if
+  surface 130 gold stamp
+  ticks :t mask 0 reg32 :v ticks t - hz 10 / >
+  { | surface 202 gold stamp } { | surface 202 mint stamp } ifelse
+  surface 274 v 4294967295 = { | gold } { | mint } ifelse stamp
+  surface 346 v 0 = { | mint } { | gold } ifelse stamp
+  reset wlan heldLow
+} ::checkRoot

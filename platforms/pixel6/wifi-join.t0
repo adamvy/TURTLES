@@ -1,0 +1,41 @@
+// One association attempt, one BSSID, station interface 0. Input begins at
+// the v2 event header after transport validation, not at an Ethernet header.
+{ :bad peer let 0 :link 0 :keyed 0 :ended 6 1 vector :target 0 :sum |
+  peer elementBytes 1 != peer len 6 != | peer 0 @ 2 mod | { | 0 bad<- } if
+  0 5 { i | peer i @ target i :@ sum peer i @ + :sum } for
+  sum ! { | 0 bad<- } if
+  { m | m switch$
+    'linkedPeer { :no frame off self |
+      link ! ended | frame elementBytes 1 != | frame len off 6 fits ! | { | 0 no<- } if
+      0 5 { j | frame off j + @ target j @ != { | 0 no<- } if } for 1
+    }
+    'joined { self | link keyed & ended ! & }
+    'eventV2 { :skip b self let 0 :kind 0 :status |
+      ended b elementBytes 1 != | b len 48 < | b 0 net16 2 != |
+      b 46 @ | b 47 @ | b 20 be32 b len 48 - != | { | 0 skip<- } if
+      0 5 { i | b i 24 + @ target i @ != { | 0 skip<- } if } for
+      b 4 be32 :kind b 8 be32 :status
+      kind 5 = kind 6 = | kind 11 = | kind 12 = | { | 1 :ended 1 skip<- } if
+      kind 0 = { | status { | 1 :ended } if 1 skip<- } if
+      kind 16 = {
+        | status b 2 net16 2 mod ! | { | 1 :ended } { | 1 :link } ifelse 1 skip<-
+      } if
+      kind 46 = {
+        | status 10 = b 12 be32 0 = & { | 0 :keyed 1 skip<- } if
+        status 6 = b 12 be32 0 = & { | 1 :keyed } { | 1 :ended } ifelse 1 skip<-
+      } if 0
+    }
+    { self | 0 }
+  end }
+} ::joinAttempt
+// A synchronized control completion refers to one posted 2048-byte event buffer.
+// BCMDONGLEHOST uses the actual received span for the outer vendor length.
+{ :bad page msg id offset station let msg 3 @ 65536 mod :n 0 1 vector :b 0 1 vector :v |
+  msg elementBytes 4 != msg len 6 != | msg 0 @ 65536 mod 14 != |
+  msg 1 @ id != | msg 2 @ | 2048 offset n fits ! | n 74 < | { | 0 bad<- } if
+  page .retirePage ! { | 0 bad<- } if
+  page .cpuPage address offset + n 1 b view ! { | 0 bad<- } if
+  b 12 net16 34924 != b 14 net16 32769 != | b 18 net16 | b 20 net16 4120 != |
+  b 22 net16 1 != | b 24 n 26 - v sliceBytes ! | { | 0 bad<- } if
+  v station .eventV2
+} ::takeEvent

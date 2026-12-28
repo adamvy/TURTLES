@@ -1,0 +1,19 @@
+// Isolated CPU RAM only, following tests/check-panel.t0. No physical image.
+0 4 vector :ctl 339746816 23 4 ctl view &
+0 4 vector :stat 339763272 5 4 stat view &
+0 4 vector :opt 339740672 1 4 opt view &
+0 4 vector :pin 340000768 2 4 pin view &
+0 7 { s | s 16 * stat 0 :@ 7 s - 16 * stat 4 :@
+  clockModes & modes 10 @ s 3 != 1 + = & modes 11 @ s 4 != 1 + = &
+} for
+4294967295 stat 0 :@ clockModes ! &
+1048576 ctl 18 :@ clockModes & modes 10 @ 0 = & modes 11 @ 2 = &
+4294967295 stat 4 :@ clockModes ! &
+1048576 ctl 22 :@ clockModes & modes 10 @ 0 = & modes 11 @ 0 = &
+0 ctl 18 :@ 0 ctl 22 :@ 2147483648 opt 0 :@ clockModes & modes 10 @ modes 11 @ | ! &
+4294967295 opt 0 :@ clockModes ! &
+2415919104 opt 0 :@ 48 stat 0 :@ 48 stat 4 :@
+0 4 { i | 2097152 ctl [ 0 15 16 17 18 ] i @ :@ } for
+clockModes & 0 11 { i | modes i @ [ 2 2 2 2 2 1 1 2 1 1 1 1 ] i @ = & } for
+{ let 0 :v | 0 :v 0 11 { i | v 3 * modes i @ + :v } for v 530428 = } () &
+1 pin 1 :@ clockModes ! & modes 10 @ modes 11 @ | ! &

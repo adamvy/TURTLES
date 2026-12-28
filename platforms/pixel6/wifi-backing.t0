@@ -1,0 +1,4 @@
+// The single arena supplies all shared storage before the compiler is loaded.
+// privatePart aligns to page boundaries. 47 control, 24 RX and 1 TX.
+131071 1 vector :bankStorage
+74751 4 vector :sharedStorage

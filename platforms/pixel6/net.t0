@@ -1,0 +1,58 @@
+// A4 T0. One Ethernet-II frame, one cell per octet. FCS excluded.
+// netReply consumes buffer, actual length. Returns 0 to drop or TX length.
+// Input belongs exclusively to this call. No DMA ownership transfer.
+// Default test station 02:00:00:00:00:02 / 192.0.2.2, directly attached /24.
+// Make nonnegative division exact on JS (floating) and ARM (integer).
+{ v d | v v d mod - d / } ::netDiv
+{ b i | b i @ 256 * b i 1 + @ + } ::net16
+{ v b i | v 256 netDiv b i :@ v 256 mod b i 1 + :@ } ::netPut
+{ b src dst count | 0 count 1 - { j | b src j + @ b dst j + :@ } for } ::netCopy
+[ 2 0 0 0 0 2 192 0 2 2 ] :netNode
+{ :bad node |
+  node len 10 != node elementBytes 1 != | node 0 @ 2 mod | node 0 net16 node 2 net16 + node 4 net16 + 0 = |
+  node 6 @ 0 = | node 6 @ 127 = | node 6 @ 224 >= | node 9 @ 0 = | node 9 @ 255 = | { | 0 bad<- } if
+  0 9 { i | node i @ netNode i :@ } for 1
+} ::netConfigure
+{ b i | b i net16 netNode 0 net16 = b i 2 + net16 netNode 2 net16 = & b i 4 + net16 netNode 4 net16 = & } ::netMine
+{ b i | b i net16 65535 = b i 2 + net16 65535 = & b i 4 + net16 65535 = & } ::netAll
+{ b i | b i net16 netNode 6 net16 = b i 2 + net16 netNode 8 net16 = & } ::netIP
+{ b i | b i net16 netNode 6 net16 = b i 2 + @ netNode 8 @ = & b i 3 + @ 0 > &
+  b i 3 + @ 255 < & b i 3 + @ netNode 9 @ != & } ::netPeer
+{ b i | netNode 6 net16 b i netPut netNode 8 net16 b i 2 + netPut } ::netSource
+{ b | b 6 0 6 netCopy 0 5 { i | netNode i @ b i 6 + :@ } for } ::netLink
+{ b first n let 0 :sum |
+  0 n 2 netDiv 1 - { j | sum b first j 2 * + net16 + :sum } for
+  n 2 mod { | sum b first n + 1 - @ 256 * + :sum } if
+  sum 65536 mod sum 65536 netDiv + :sum
+  65535 sum 65536 mod sum 65536 netDiv + -
+} ::netCheck
+{ b |
+  b 0 netMine b 0 netAll | b 14 net16 1 = & b 16 net16 2048 = &
+  b 18 net16 1540 = & b 20 net16 1 = & b 38 netIP & b 28 netPeer &
+  b 22 net16 b 6 net16 = & b 24 net16 b 8 net16 = & b 26 net16 b 10 net16 = &
+  { | b netLink 2 b 20 netPut b 22 32 10 netCopy b 6 22 6 netCopy
+      b 28 netSource 42 } { | 0 } ifelse
+} ::netARP
+{ b size let b 16 net16 :total |
+  b 0 netMine b 14 @ 69 = & total 28 >= & total 14 + size <= &
+  b 20 net16 16384 mod 0 = & b 20 net16 16384 <= &
+  b 22 @ 0 > & b 23 @ 1 = & b 26 netPeer & b 30 netIP &
+  b 34 net16 2048 = & b 14 20 netCheck 0 = &
+  { | b 34 total 20 - netCheck 0 =
+    { | b netLink 0 b 15 :@ 0 b 18 netPut 16384 b 20 netPut 64 b 22 :@
+        b 26 30 4 netCopy b 26 netSource
+        0 b 24 netPut b 14 20 netCheck b 24 netPut
+        0 b 34 netPut 0 b 36 netPut b 34 total 20 - netCheck b 36 netPut
+        total 14 + } { | 0 } ifelse
+  } { | 0 } ifelse
+} ::netEcho
+{ b size |
+  size 42 >= size 1514 <= & size b len <= &
+  { | b 6 @ 2 mod 0 = b 6 net16 b 8 net16 + b 10 net16 + 0 > & b 6 netMine ! &
+    { | b 12 net16 2054 =
+      { | b netARP }
+      { | b 12 net16 2048 = { | b size netEcho } { | 0 } ifelse } ifelse
+    } { | 0 } ifelse
+  } { | 0 } ifelse
+} ::netReply
+

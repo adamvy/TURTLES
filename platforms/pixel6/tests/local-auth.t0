@@ -1,0 +1,14 @@
+// Same station path as live EAPOL. Only known public test inputs.
+testAP wantedPeer 0 wlCopy testSTA localMac 0 wlCopy testRSN apRsn 0 wlCopy
+testPMK sessionPMK 0 wlCopy testSN sNonce 0 wlCopy
+113 1 vector :one 48 1 vector :ptk 64 1 vector :answer
+2 one 14 :@ 138 one 20 :@ 16 one 22 :@ testAN one 31 wlCopy
+0 7 { i | testTwo 23 i + @ one 23 i + :@ } for
+one ptk makeSecond :two two len 135 = &
+0 15 { i | two i 95 + @ testMIC i @ = & } for
+one testThree ptk answer makeFourth :four four len 113 = &
+0 15 { i | four i 95 + @ testAnswer i 4 + @ = & } for
+20 52 { i | answer i @ testAnswer i @ = & } for
+testThree 31 @ 1 bitXor testThree 31 :@ one testThree ptk answer makeFourth ! &
+testThree 31 @ 1 bitXor testThree 31 :@ testThree 95 @ 1 bitXor testThree 95 :@
+one testThree ptk answer makeFourth ! & forgetJoin

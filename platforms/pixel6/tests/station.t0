@@ -1,0 +1,119 @@
+{ a let a len 1 vector :b | a b 0 wlCopy b } ::octets
+[ 2 0 0 0 0 11 192 168 4 23 ] octets :node
+[ 65 66 ] octets :ssid
+[ 263 20 263 134 165 263 263 263 263 ] :commands
+[ 86 4 9 4 4 8 12 66 73 ] :sizes
+{ mode log fail let 100 4 vector :slots 4 4 vector :cursor 0 :step |
+  { m | m switch$
+    'supportsStation { kind self | kind mode = }
+    'fillKey { kind b self | 1 log 0 :@ 0 7 { i | i 65 + b i :@ } for 8 }
+    'wlSet { :bad cmd b self let step 10 * :p |
+      cmd commands step @ != b len sizes step @ != | { | 0 bad<- } if
+      slots cursor 8192 step cmd b wlSetSlot ! { | 0 bad<- } if
+      slots p 2 + @ cmd != slots p 3 + @ b len 65536 * step + != |
+      slots p 4 + @ b len != | slots p 6 + @ 8192 != | { | 0 bad<- } if
+      step 0 = { | b 0 5 bytes$ " escan" =$ ! b 12 wl16 513 != | b 62 wl32 1 != | { | 0 bad<- } if } if
+      step 4 = { | b 0 wl32 mode 2 = { | 128 } { | 262144 } ifelse != { | 0 bad<- } if } if
+      step 7 = {
+        | b 0 9 bytes$ " wsec_info" =$ ! b 14 wl16 264 != | b 16 wl16 48 != |
+        b 18 wl16 256 != | b 34 wl16 2 != | b 36 wl16 36 != | b 50 wl16 8 != |
+        b 52 wl16 38 != | b 54 @ 65 != | b 63 @ 72 != | { | 0 bad<- } if b log 1 :@
+      } if
+      step fail = { | 0 bad<- } if
+      step 8 = { | b 0 4 bytes$ " join" =$ ! b 5 wl32 2 != | b 9 @ 65 != | b 66 @ 9 != | { | 0 bad<- } if } if
+      step++ step log 2 :@ 1
+    }
+    { self | 0 }
+  end }
+} ::stationFixture
+{ n let n 1 vector :b |
+  2 b 1 :@ 69 b 7 :@ n 48 - b 22 netPut n 48 - b 48 wlPut 513 b 56 wlPut b
+} ::scanEvent
+214 scanEvent :ap 8 ap 11 :@ 1 ap 58 :@ 109 ap 60 wlPut 154 ap 64 wlPut
+2 ap 68 :@ 9 ap 73 :@ 17 ap 76 :@ 2 ap 78 :@ ssid ap 79 wlCopy
+132 ap 176 wlPut 22 ap 180 wlPut
+[ 48 20 1 0 0 15 172 4 1 0 0 15 172 4 1 0 0 15 172 2 0 0 ] ap 192 wlCopy
+60 scanEvent :doneScan
+48 1 vector :linkEvt 2 linkEvt 1 :@ 2 linkEvt 24 :@ 9 linkEvt 29 :@
+3 8 vector :log 2 log -1 stationFixture :io
+ssid 3 513 node io wifiStation ! &
+ssid 2 513 node io wifiStation :sta sta .joined ! &
+2 ap 56 :@ ap sta .eventV2 ! & 1 ap 56 :@
+21 ap 193 :@ ap sta .eventV2 ! & 20 ap 193 :@
+8 ap 211 :@ ap sta .eventV2 ! & 2 ap 211 :@
+ap sta .eventV2 & log 0 @ ! & doneScan sta .eventV2 & log 2 @ 9 = &
+0 65 { i | log 1 @ i @ ! & } for
+[ 255 255 255 255 255 255 2 0 0 0 0 1 8 6 0 1 8 0 6 4 0 1 2 0 0 0 0 1 192 168 4 1 0 0 0 0 0 0 192 168 4 23 ] octets :arp
+arp sta .incoming ! &
+16 linkEvt 7 :@ 1 linkEvt 3 :@ linkEvt sta .eventV2 & sta .joined ! &
+46 linkEvt 7 :@ 10 linkEvt 11 :@ linkEvt sta .eventV2 & sta .joined ! &
+6 linkEvt 11 :@ linkEvt sta .eventV2 & sta .joined &
+arp sta .incoming 42 = & arp 28 netIP & arp 11 @ 11 = &
+[ 2 0 0 0 0 11 2 0 0 0 0 1 8 0 69 0 0 28 1 65 0 0 51 1 0 0 192 168 4 1 192 168 4 23 8 0 75 49 171 205 1 1 ] octets :echo
+echo 14 20 netCheck echo 24 netPut echo sta .incoming 42 = & echo 34 @ ! &
+echo 14 20 netCheck ! & echo 34 8 netCheck ! & echo 26 netIP &
+[ 192 168 5 1 ] octets 101 7 sta .startPing ! &
+[ 192 168 4 1 ] octets 101 7 sta .startPing :request
+request 0 netAll & request 28 netIP & request 20 net16 1 = & request 41 @ 1 = &
+[ 2 0 0 0 0 11 2 0 0 0 0 1 8 6 0 1 8 0 6 4 0 2 2 0 0 0 0 1 192 168 4 1 2 0 0 0 0 11 192 168 4 23 ] octets :answer
+2 answer 31 :@ answer sta .incoming ! & 1 answer 31 :@
+answer sta .incoming 42 = & answer 12 net16 2048 = & answer 34 @ 8 = &
+answer 34 8 netCheck ! & answer 14 20 netCheck ! & answer 40 net16 7 = &
+[ 2 0 0 0 0 1 192 168 4 1 ] octets netConfigure &
+answer 42 netReply 42 = & node netConfigure & 8 answer 41 :@
+answer sta .incoming ! & sta .pingOK ! & 7 answer 41 :@
+answer sta .incoming ! & sta .pingOK &
+12 linkEvt 7 :@ linkEvt sta .eventV2 & sta .joined ! & arp sta .incoming ! &
+3 8 vector :saeLog ssid 3 513 node 3 saeLog -1 stationFixture wifiStation :sae
+ap sae .eventV2 ! & 8 ap 211 :@ ap sae .eventV2 ! & 192 ap 212 :@
+ap sae .eventV2 & doneScan sae .eventV2 & saeLog 2 @ 9 = & sae .abortStation & sae .joined ! &
+3 8 vector :denied ssid 3 513 node 3 denied 4 stationFixture wifiStation :badSta
+ap badSta .eventV2 & doneScan badSta .eventV2 ! & denied 0 @ ! & badSta .joined ! &
+3 8 vector :failedKey ssid 3 513 node 3 failedKey 7 stationFixture wifiStation :keySta
+ap keySta .eventV2 & doneScan keySta .eventV2 ! & failedKey 0 @ & keySta .joined ! &
+0 65 { i | failedKey 1 @ i @ ! & } for
+// Run the full WPA2 setup through a full pair of shadow pages. Stale completion
+// quarantines the response and forbids further submission.
+1024 4 vector :wireOut 1024 4 vector :wireIn 8 8 vector :outLog 8 8 vector :inLog
+8192 1 wireOut outLog shadowMap 1 privatePage :tx
+4096 0 wireIn inLog shadowMap 0 privatePage :rx
+{ stale let 0 1 vector :bytes |
+  wireOut address 4096 1 bytes view drop
+  { m | m switch$
+    'supportsStation { mode self | mode 2 = }
+    'fillKey { kind b self | 0 7 { i | i 65 + b i :@ } for 8 }
+    'exchange { slots ack done self let slots 13 @ 65536 mod 42 - :i |
+      10 ack 0 :@ 65534 ack 1 :@ slots 12 @ ack 3 :@
+      12 done 0 :@ slots 1 @ done 1 :@ slots 13 @ 65536 mod stale + 65536 * done 3 :@
+      slots 12 @ done 4 :@
+      slots 4 @ 4096 = slots 16 @ 8192 = & slots 12 @ commands i @ = &
+      slots 13 @ 65536 / sizes i @ = &
+      i 0 = { | bytes 0 5 bytes$ " escan" =$ & bytes 12 wl16 513 = & } if
+    }
+    { self | 0 }
+  end }
+} ::exchangeFixture
+0 exchangeFixture tx rx 9 42 stationControl :ctl
+ssid 2 513 node ctl wifiStation :first
+2 ap 211 :@ 0 ap 212 :@ ap first .eventV2 & doneScan first .eventV2 &
+first .abortStation &
+tx .cpuPage 0 @ ! & rx .cpuPage 0 @ ! & outLog 3 @ 9 = & inLog 3 @ 9 = &
+1 exchangeFixture tx rx 10 42 stationControl :staleCtl
+ssid 2 513 node staleCtl wifiStation ! & rx .cpuPage ! & tx .cpuPage 0 @ ! &
+ssid 2 513 node staleCtl wifiStation ! & outLog 3 @ 10 = &
+
+// One live sequence at a time. A duplicate reply cannot satisfy the next ping.
+node netConfigure &
+[ 192 168 4 1 ] octets 101 65535 netPing :cyclePing
+cyclePing .nextEcho ! &
+[ 2 0 0 0 0 11 2 0 0 0 0 1 8 6 0 1 8 0 6 4 0 2 2 0 0 0 0 1 192 168 4 1 2 0 0 0 0 11 192 168 4 23 ] octets :arpCycle
+arpCycle cyclePing .response 42 = & cyclePing .nextEcho ! &
+[ 2 0 0 0 0 1 192 168 4 1 ] octets netConfigure &
+arpCycle 42 netReply 42 = & node netConfigure &
+arpCycle cyclePing .response ! & cyclePing .answered &
+cyclePing .nextEcho :againFrame againFrame len 42 = & againFrame 40 net16 ! &
+againFrame 34 8 netCheck ! & againFrame 14 20 netCheck ! &
+arpCycle cyclePing .response ! & cyclePing .answered ! & cyclePing .nextEcho ! &
+[ 2 0 0 0 0 1 192 168 4 1 ] octets netConfigure &
+againFrame octets :copyReply copyReply 42 netReply 42 = & node netConfigure &
+copyReply cyclePing .response ! & cyclePing .answered &

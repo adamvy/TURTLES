@@ -1,0 +1,81 @@
+// One session per attachment. rx/tx and the cached pair are distinct 64-byte vectors.
+{ a b let 0 :i | { | i 64 < } { | a i @ b i :@ i++ } while } ::copyRecord
+{ :different a b |
+  0 63 { i | a i @ b i @ != { | 0 different<- } if } for 1
+} ::sameRecord
+{ s tx let 0 1 vector :v |
+  s 8 + s len 1 v view drop
+  0 s len 1 - { i | v i @ tx i 12 + :@ } for
+  s len tx 8 :@
+} ::putText
+" t0> " :prompt
+{ tx code text |
+  code tx 9 :@ text nl +$ prompt +$ tx putText
+} ::message
+
+// Validate the complete numeric line before eval so an unknown word or
+// underflow cannot consume the preceding request's stack. No raw memory words.
+{ :finished rx tx n let 12 :i 12 n + :end depth :available 0 :begin 0 :op
+                       0 :last 0 :show 0 :digits |
+  { | i end < } {
+    | rx i @ 32 = { | i++ } {
+      | show { | tx 2 " error token or integer" message finished<- } if
+      i :begin
+      { | i end < rx i @ 32 != & } { | i++ } while
+      rx begin i begin - bytes$ switch$
+        '+ 1 '- 1 '* 1 'print 2 0
+      end :op
+      op 2 = {
+        | available 1 < { | tx 4 " error stack underflow" message finished<- } if
+        1 :show
+      } {
+        | op 1 = {
+          | available 2 < { | tx 4 " error stack underflow" message finished<- } if
+          available--
+        } {
+          | begin :digits
+          rx digits @ 45 = { | digits++ } if
+          i digits - 18 > { | tx 2 " error token or integer" message finished<- } if
+          { | digits i < } {
+            | rx digits @ 48 < rx digits @ 57 > | {
+              | tx 1 " error unknown word" message finished<-
+            } if digits++
+          } while
+          available++
+          available 128 > { | tx 5 " error stack, arena or call limit" message finished<- } if
+        } ifelse
+        i :last
+      } ifelse
+    } ifelse
+  } while
+  last { | rx 12 last 12 - bytes$ eval } if
+  show { | >$ nl +$ prompt +$ tx putText } { | prompt tx putText } ifelse
+} ::numericLine
+
+4 8 vector :consoleFlags
+{ let 0 :seq 64 1 vector :old 64 1 vector :reply |
+  { :send rx tx count let rx 3 @ :op rx 8 @ :n 0 :id |
+    count 64 != rx len 64 != | tx len 64 != | rx elementBytes 1 != | tx elementBytes 1 != |
+    rx address tx address 64 + < tx address rx address 64 + < & | { | 0 send<- } if
+    0 63 { i | 0 tx i :@ } for
+    84 tx 0 :@ 48 tx 1 :@ 2 tx 2 :@ op 128 mod 128 + tx 3 :@
+    4 7 { i | rx i @ tx i :@ } for
+    7 tx 9 :@
+    rx 0 @ 84 != rx 1 @ 48 != | rx 2 @ 2 != | n 52 > |
+    op 1 < | op 3 > | rx 9 @ | rx 10 @ | rx 11 @ | { | 64 send<- } if
+    n 12 + 63 { i | rx i @ { | 64 send<- } if } for
+    rx 7 @ 256 * rx 6 @ + 256 * rx 5 @ + 256 * rx 4 @ + :id
+    8 tx 9 :@
+    id 0 != id seq = & { | old rx sameRecord { | reply tx copyRecord } if 64 send<- } if
+    id seq 1 + != id 1 = op 1 != n 0 != | & | id 2 = op 2 != & |
+    id 1 > op 1 = & | op 2 = n 32 != & | { | 64 send<- } if
+    0 tx 9 :@
+    op switch
+      1 { | " T0/2 ECHO LINE" nl +$ prompt +$ tx putText }
+      2 { | rx tx count id echoRecord drop }
+      3 { | rx tx n consoleFlags 0 @ { | consoleFlags 0 @ () } { | numericLine } ifelse }
+      { | 0 send<- }
+    end ()
+    id :seq rx old copyRecord tx reply copyRecord 64
+  }
+} ::session

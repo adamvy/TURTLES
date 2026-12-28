@@ -1,0 +1,26 @@
+// Third row counts absent ancestor/controller properties and the vendor flag.
+// Fourth row verifies only CPU storage. No USB writes.
+{ :done |
+  0 6 { i | busProps i @ { | i done<- } if } for
+  busProps 7 @ 7 +
+} ::busProfile
+{ :stop let 0 :ok |
+  pageState 1 @ ! { | 0 stop<- } if
+  pageState 0 @ { | 1 stop<- } if
+  pageState 2 @ pageBase != { | 2 stop<- } if
+  preparePage ! { | 3 stop<- } if
+  1 eventPage 0 :@ 2 eventPage 1023 :@ fence
+  eventPage 0 @ 1 = eventPage 1023 @ 2 = & :ok
+  0 eventPage 0 :@ 0 eventPage 1023 :@ fence
+  ok eventPage 0 @ 0 = & eventPage 1023 @ 0 = & { | 8 } { | 4 } ifelse
+} ::pageProof
+{ :done let 0 1 vector :banks 0 1 vector :trigger 0 1 vector :surface |
+  treeUSB ! { | 0 done<- } if
+  rdma 277 4 banks view decon 48 + 1 4 trigger view & ! { | 0 done<- } if
+  banks trigger ready 12385 != { | 0 done<- } if
+  scan 1296000 8 surface view ! { | 0 done<- } if
+  surface busProfile 1460 bars
+  surface pageProof 1580 bars
+  banks trigger ready 12385 =
+} ::showPage
+{ | showPage } { | 0 } ifelse

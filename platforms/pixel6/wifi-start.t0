@@ -1,0 +1,19 @@
+// The USB guard normally starts only after enumeration. Measure the remaining
+// watchdog count once the DT is validated and service once during a long load.
+// Use the same verified mode, rate check and ordinary counter reload as USB.
+2 8 vector :bootTiming
+{ :bad let 0 4 vector :w 0 :guard 0 :before |
+  handoff ! { | 0 bad<- } if
+  bootBlob timerProfile ! { | 0 bad<- } if
+  timerGuard :guard guard ! { | 0 bad<- } if
+  268828672 3 4 w view ! { | 0 bad<- } if
+  w 8 reg32 :before before bootTiming 0 :@
+  before 27000 < {
+    | 0 12 { i |
+      55000 settle ! guard () ! | { | 0 bad<- } if
+      w 8 reg32 before > { | 2 bad<- } if
+    } for
+    0 bad<-
+  } if 1
+} ::earlyTimer
+earlyTimer bootTiming 1 :@

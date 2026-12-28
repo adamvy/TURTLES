@@ -1,0 +1,41 @@
+// WPA2 PSK/CCMP. Use only a PMK derived for this SSID.
+// Inputs are the exact AP and station addresses and their 32-byte nonces.
+{ :bad a b size dest off let 0 :first 0 :last |
+  a elementBytes 1 != b elementBytes 1 != | a len size != | b len size != |
+  dest len off size 2 * fits ! | { | 0 bad<- } if
+  0 size 1 - { j |
+    first ! a j @ b j @ != & {
+      | a j @ b j @ < { | a :first b :last } { | b :first a :last } ifelse
+    } if
+  } for
+  first ! { | 0 bad<- } if
+  0 size 1 - { j | first j @ dest off j + :@ last j @ dest off size + j + :@ } for 1
+} ::putOrdered
+{ :bad pmk peer mac an sn keys let 100 1 vector :p 20 1 vector :digest 0 1 vector :label 1 :ok |
+  pmk len 32 != pmk elementBytes 1 != | keys len 48 != | keys elementBytes 1 != |
+  " Pairwise key expansion" 8 + 22 1 label view ! | { | 0 bad<- } if
+  peer mac 6 p 23 putOrdered ! an sn 32 p 35 putOrdered ! | { | 0 bad<- } if
+  0 21 { i | label i @ p i :@ } for
+  0 2 { i |
+    i p 99 :@ pmk p digest hmacSha1 ok & :ok
+    0 19 { j | i 20 * j + :at at 48 < { | digest j @ keys at :@ } if 0 digest j :@ } for
+  } for
+  0 99 { i | 0 p i :@ } for
+  ok ! { | 0 47 { i | 0 keys i :@ } for } if ok
+} ::pairwiseKeys
+// Compute over EAPOL only. The input stays untouched unless signing.
+{ :bad keys b verify let 0 1 vector :k 20 1 vector :digest 0 :diff |
+  keys elementBytes 1 != keys len 48 != | b elementBytes 1 != | b len 113 < | b len 462 > |
+  b 12 net16 34958 != | b 15 @ 3 != | b 16 net16 b len 18 - != | b 18 @ 2 != |
+  b 111 net16 b len 113 - != | keys 0 16 k sliceBytes ! | { | 0 bad<- } if
+  b 19 net16 :info
+  verify { | info 5066 != } { | info 266 != info 778 != & } ifelse { | 0 bad<- } if
+  b len 14 - 1 vector :wire
+  0 wire len 1 - { j | b j 14 + @ wire j :@ } for
+  81 96 { j | 0 wire j :@ } for
+  k wire digest hmacSha1 ! { | 0 bad<- } if
+  0 15 { i |
+    verify { | diff digest i @ b 95 i + @ bitXor + :diff } { | digest i @ b 95 i + :@ } ifelse
+  } for
+  0 19 { i | 0 digest i :@ } for diff !
+} ::keyMic

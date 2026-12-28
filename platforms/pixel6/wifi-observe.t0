@@ -1,0 +1,57 @@
+// Only the enable status reported by the matched s2mpu_get_enabled.
+// Each stage permits one read. Result at the active stage is 1 + enable bit.
+{ :stop b let 0 4 vector :status 0 :value |
+  signals 23 @ 2 != download 0 @ 22 != | { | -1 stop<- } if
+  b wifiProfile 11 != { | -1 stop<- } if
+  340262912 1 4 status view ! { | -1 stop<- } if
+  fence status 0 reg32 :value value 4294967295 = { | -1 stop<- } if value 2 mod
+} ::s2Enabled
+{ e d c mem let 0 :status |
+  0 activeReport 0 :@ bootBlob s2Enabled 1 + livePair 2 * + :status
+  status 4 = { | e d c mem trialVersion registered 3 :@ } if status
+} activeReport 0 :@
+1 1 vector :observed
+{ :stop b |
+  observed 0 @ linkInfo 0 @ | b 5 wifiStatus 1 != | { | -1 stop<- } if
+  1 observed 0 :@ b s2Enabled
+} ::controllerEnabled
+{ :done rx tx n let 0 :v 0 :op |
+  n ! { | forgetJoin tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  arenaLeft 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
+  rx 12 @ ! rx 13 @ 2 >= & rx 13 @ 4 <= & {
+    | 0 63 { j | 0 incoming j :@ } for rx n joinData :v tx 0 v >$ message done<-
+  } if
+  rx 12 @ ! rx 13 @ 1 = & { | tx 0 rx n setName >$ message done<- } if
+  rx 12 @ ! { | n 46 = { | rx finishSeed } { | rx n seedPart } ifelse :v tx 0 v >$ message done<- } if
+  rx 12 n bytes$ switch$
+    '.walk 124 '.authUs 123 '.free 100 '.profile 1 '.gates 2 '.hold 4 '.held 5 '.level 14 '.vars 90 '.firmware 87
+    '.loadStep 79 '.api 91 '.readyUs 94 '.indexBytes 95 '.flags 96 '.rxMax 97 '.offset 98 '.enabled 99
+    '.flags2 101 '.unbound 102 '.empty 103 '.activeS2 104 '.pages 105 '.bind 106 '.revision 107 '.denied 108 '.streams 109 '.halves 110 '.producer 111 '.roundUs 112 '.version 113 '.timer 114 '.flow 115 '.rc 116 '.length 117 '.accepted 118 '.country 119 '.scanVer 120 '.channels 121 '.beacons 122 0 end :op
+  op 0 = { | tx 2 " unknown" message done<- } if
+  op 124 = {
+    | joinState 0 @ 3 != { | tx 2 " no profile" message done<- } if
+    1 walk 0 :@ 1 consoleFlags 2 :@ tx 0 " 1" message done<-
+  } if
+  op 123 = { | tx 0 joinState 2 @ >$ message done<- } if
+  op 87 = joinState 0 @ 3 != & { | tx 2 " no profile" message done<- } if
+  op 100 = { | tx 0 arenaLeft >$ message done<- } if
+  op 116 = download 0 @ 22 != & { | tx 0 ipc 12 @ >$ message done<- } if
+  op 116 = registered 0 @ 20 = & { | tx 0 pingUs 0 @ >$ message done<- } if
+  op 116 >= { | tx 0 registered op 111 - @ >$ message done<- } if
+  op 115 = { | tx 0 download 0 @ 22 = { | registered 4 @ } { | ipc 12 @ } ifelse >$ message done<- } if
+  op 114 = { | tx 0 bootTiming 0 @ >$ message done<- } if
+  op 111 >= { | tx 0 registered op 110 - @ >$ message done<- } if
+  op 110 = { | tx 0 ipc 12 @ >$ message done<- } if
+  op 109 = { | tx 0 bootBlob routeWifi >$ message done<- } if
+  op 108 = { | tx 0 bootBlob checkDeny >$ message done<- } if
+  op 106 = { | tx 0 bootBlob bindWifi >$ message done<- } if
+  op 107 = { | tx 0 bindState 1 @ >$ message done<- } if
+  op 105 = { | tx 0 registered 0 @ >$ message done<- } if
+  op 101 >= { | tx 0 ipc op 93 - @ >$ message done<- } if
+  op 99 = { | bootBlob controllerEnabled } {
+    | op 96 >= { | ipc op 91 - @ } { | bootBlob op wifiStatus } ifelse
+  } ifelse :v
+  op 87 = { | forgetJoin } if
+  op 87 = v 171 = & registered 0 @ 20 != & { | 1710000 registered 0 @ + :v } if
+  v 0 < { | tx 2 " prerequisite missing" message done<- } if tx 0 v >$ message
+} consoleFlags 0 :@

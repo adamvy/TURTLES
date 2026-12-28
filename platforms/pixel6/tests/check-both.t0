@@ -1,0 +1,12 @@
+calcOne & calcTwo & calcThree & calcFour &
+bootEL 2 = { | fastBlocks 0 @ 36 = } { | fastBlocks 0 @ 0 = } ifelse &
+16 1 vector :testBlock 176 1 vector :testSchedule
+45 testBlock 0 :@
+testBlock 175 1 vector tryAESBlock ! &
+testBlock 176 2 vector tryAESBlock ! &
+16 4 vector testSchedule tryAESBlock ! &
+testBlock 0 @ 45 = &
+bootEL 2 = { | fastDigests 0 @ 32 = } { | fastDigests 0 @ 0 = } ifelse &
+64 1 vector 4 4 vector trySHABlock ! &
+63 1 vector 5 4 vector trySHABlock ! &
+64 1 vector 5 8 vector trySHABlock ! &

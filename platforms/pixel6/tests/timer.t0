@@ -1,0 +1,4 @@
+bootBlob timerProfile &
+idleWindow ! &
+{ | idlePanel len 1296000 = idlePanel address scan = & } ::panelBound
+{ let idlePanel :surface | scan 1296000 8 surface view panelBound & } () &

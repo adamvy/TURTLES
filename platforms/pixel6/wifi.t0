@@ -1,0 +1,47 @@
+// Compare the live handoff with the June channel 1 profile. No bus access.
+{ :bad b pos cells |
+  b pos sizeAt cells len 4 * != { | 0 bad<- } if
+  0 cells len 1 - { j | b pos j 4 * + cellBE cells j @ != { | 0 bad<- } if } for 1
+} ::cellsMatch
+{ b p | p 4 @ ! b p 4 @ " okay" textAt | b p 4 @ " ok" textAt | } ::enabledNode
+{ :bad b pos |
+  b pos sizeAt 12 != { | 0 bad<- } if
+  b pos 4 + cellBE 2 = b pos 8 + cellBE 1 = & { | b pos cellBE } { | 0 } ifelse
+} ::enablePin
+{ :bad b pos let [ 1701601897 7366777 7567731 1919248128 1684171008 1885565696 1668247142 1768357993 ] :names |
+  b pos sizeAt 34 != { | 0 bad<- } if
+  0 7 { j | b pos j 4 * + cellBE names j @ != { | 0 bad<- } if } for
+  b pos 32 + @ 97 = b pos 33 + @ 0 = &
+} ::pciNames
+{ :stop b let wifiNodes 0 @ :r wifiNodes 1 @ :d wifiNodes 2 @ :s wifiNodes 3 @ :w
+  0 :pin 0 :h |
+  r ! { | 0 stop<- } if
+  b r enabledNode b r 1 @ " samsung,exynos-pcie-rc" textAt &
+  b r 35 @ numAt 1 = & b r 36 @ numAt 9979136 = & b r 37 @ numAt 1 = &
+  b r 38 @ numAt 2 = & ! { | 1 stop<- } if
+  b r 2 @ [ 0 340918272 8192 0 341114880 8192 0 339869696 8192
+    0 343932928 3149824 0 341049344 4096 0 1627381760 8192 0 340787200 4096 ] cellsMatch
+  b r 39 @ pciNames & b r 5 @ numAt 3 = & b r 6 @ numAt 2 = &
+  b r 7 @ [ 2181038080 0 1610612736 0 1610612736 0 16711680 ] cellsMatch &
+  ! { | 2 stop<- } if
+  b r 40 @ numAt :h h 0 <= h pathUSB 6 @ != | b r 41 @ numAt 16068 != |
+  b r 42 @ " true" textAt ! | { | 3 stop<- } if
+  b r 43 @ numAt b r 44 @ numAt | r 58 @ | r 59 @ | r 20 @ | r 45 @ | r 17 @ |
+  { | 4 stop<- } if
+  d ! { | 5 stop<- } if
+  b d 4 @ " disabled" textAt b d 1 @ " samsung,exynos-pd" textAt &
+  b d 2 @ [ 0 390472064 32 ] cellsMatch & b d 53 @ numAt 2973237257 = &
+  b d 54 @ numAt 339804676 = & b d 15 @ numAt 339738624 = & ! { | 5 stop<- } if
+  s ! { | 6 stop<- } if
+  b s 14 @ numAt :h h 0 > h 4096 < & h b r 46 @ numAt = & b s enabledNode &
+  b s 1 @ " google,gs101-s2mpu-v1" textAt & b s 55 @ [ 4 5 ] cellsMatch &
+  b s 2 @ [ 0 340262912 65536 0 340721664 65536 ] cellsMatch &
+  b s 56 @ numAt 1 = & ! { | 6 stop<- } if
+  47 49 { j | b r j @ " false" textAt ! { | 7 stop<- } if } for
+  r 22 @ r 23 @ | { | 7 stop<- } if
+  w ! { | 8 stop<- } if
+  b r 50 @ enablePin :pin
+  b w enabledNode b w 1 @ " android,bcmdhd_wlan" textAt & b w 35 @ numAt 1 = &
+  pin 0 > & pin b w 57 @ enablePin = & ! { | 9 stop<- } if
+  b r 51 @ numAt 0 <= b r 52 @ numAt 0 <= | { | 10 stop<- } if 11
+} ::wifiProfile

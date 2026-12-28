@@ -1,0 +1,121 @@
+// One channel-1 power round trip per boot. No direct PMU write or fallback.
+2 8 vector :powerTest
+{ :stop request sample let 0 :rc 0 :on 0 :start |
+  powerTest 0 @ { | -1 stop<- } if
+  1 powerTest 0 :@
+  ticks :start 1 request () :rc
+  rc { | 10000000000 rc + stop<- } if
+  1 sample () :on
+  0 request () :rc
+  rc { | 20000000000 rc + stop<- } if
+  ticks start - 1000000 * tickRate / powerTest 1 :@
+  on 10 * 0 sample () +
+} ::powerCycle
+// GS101 HSI2 oscillator option. Borrow the gate for one guarded PMA status read.
+{ :stop option phy check run let 0 :result 0 :saved 0 :now 0 :pma |
+  option 0 has32 phy 1024 has32 & ! { | 0 stop<- } if
+  option 0 reg32 :saved
+  saved 4294967295 = saved 268435456 / 2 mod ! | check () ! | { | 0 stop<- } if
+  saved 268435456 - option 0 :@ fence
+  option 0 reg32 :now
+  now 4294967295 = now 268435456 / 2 mod | { | 0 stop<- } if
+  now saved 268435456 - = check () & { | phy 1024 reg32 :pma } { | 4294967295 :pma } ifelse
+  pma 4294967295 != { | phy pma run () :result } if
+  option 0 reg32 :now
+  now 4294967295 = now 268435456 / 2 mod | { | 0 stop<- } if
+  now 268435456 + option 0 :@ fence
+  option 0 reg32 saved != pma 4294967295 = | check () ! | { | 0 stop<- } if
+  result
+} ::withOsc
+{ option phy check | option phy check { bank v | v 128 / 2 mod 3 + } withOsc } ::pmaState
+{ :stop let 0 4 vector :option 0 4 vector :phy |
+  arenaLeft 450000 < { | 0 stop<- } if
+  339740672 1 4 option view 341114880 1173 4 phy view & ! { | 0 stop<- } if
+  option phy { | 25 powerStage 2 = 27 powerStage 2 = & }
+    { bank v | v 128 / 2 mod { | 0 } { | bank hostCal } ifelse } withOsc
+} ::poweredCal
+{ :stop let 0 4 vector :option 0 4 vector :phy |
+  339740672 1 4 option view 341114880 257 4 phy view & ! { | 0 stop<- } if
+  option phy { | 25 powerStage 2 = 27 powerStage 2 = & } pmaState
+} ::poweredPma
+// Fixed, whole-record requests only. Never expose an address or release command.
+{ :done b op let 0 :v op 24 = :train |
+  op 36 = op 41 = | op 45 = | op 47 = | op 49 = | op 56 = | op 68 = | op 75 = | op 77 = | op 86 = | op 87 = | { | 1 :train } if
+  signals 15 @ ! {
+    | b wifiProfile 11 != { | -1 done<- } if
+    b topClock ! wifiNodes 0 @ 63 @ | wifiNodes 0 @ 64 @ |
+    b wifiNodes 0 @ 65 @ " active" textAt ! | { | -1 done<- } if
+    1 signals 15 :@
+  } if
+  op 14 = { | wifiNodes 11 @ 2 != { | -1 done<- } if bootEL done<- } if
+  op 21 = { | calInfo 3 @ done<- } if
+  op 91 >= op 95 <= & { | ipc op 91 - @ done<- } if
+  op 90 = { | prepareRow done<- } if
+  op 89 = { | offInfo 0 @ done<- } if
+  op 88 = { | download 7 @ done<- } if
+  op 78 = { | wrapCount 0 @ done<- } if
+  op 79 >= op 85 <= & { | download op 79 - @ done<- } if
+  op 76 = { | wrapCount 1 @ done<- } if
+  op 69 >= op 74 <= & { | ramInfo op 69 - @ done<- } if
+  op 62 >= op 67 <= & { | corePages op 62 - @ done<- } if
+  op 57 = { | romInfo 6 @ done<- } if
+  op 58 >= op 61 <= & { | boardInfo op 58 - @ done<- } if
+  op 50 >= op 55 <= & { | romInfo op 50 - @ done<- } if
+  op 46 = { | 0 1 vector :asset asset bootAsset { | asset len } { | 0 } ifelse done<- } if
+  op 48 = { | linkInfo 20 @ done<- } if
+  op 42 >= op 44 <= & { | linkInfo op 25 - @ done<- } if
+  op 25 >= op 40 <= op 36 != & & { | linkInfo op 24 - @ done<- } if
+  train { | op 36 = op 41 = 2 * + op 45 = 3 * + op 47 = 4 * + op 49 = 5 * + op 56 = 6 * + op 68 = 7 * + op 75 = 8 * + op 77 = 9 * + op 86 = 10 * + op 87 = 11 * + linkInfo 12 :@ 22 :op } if
+  op 18 = op 22 = | { | op 22 = calInfo 2 :@ 18 :op } if
+  op 19 = { | calInfo 0 @ done<- } if
+  op 20 = { | calInfo 1 @ done<- } if
+  op 16 = { | powerTest 1 @ done<- } if
+  op 1 = { | 11 done<- } if
+  10 13 { i | 0 signals i :@ } for
+  b sampleWiFi ! { | -1 done<- } if
+  op 2 = {
+    | 0 7 { i | signals i @ ! { | -1 done<- } if v 2 * signals i @ + 1 - :v } for v done<-
+  } if
+  0 9 { i | signals i @ 2 != { | -1 done<- } if } for
+  op 3 = {
+    | 10 13 { i | signals i @ ! { | -1 done<- } if v 2 * signals i @ + 1 - :v } for v done<-
+  } if
+  op 4 = signals 23 @ ! & { | fence holdRoot done<- } if
+  signals 23 @ 2 != { | -1 done<- } if
+  op 23 = { | b wlStartCheck done<- } if
+  op 12 = { | b 0 hostPads done<- } if
+  24 op switch 6 25 7 27 8 29 39 end { i |
+    i powerStage :v v ! { | -1 done<- } if v signals i :@
+  } for
+  op 13 = op 15 = | op 17 = | op 18 = | { | signals 25 @ 1 != signals 27 @ 2 != | signals 29 @ 1 != | signals 33 @ 2 != | signals 35 @ 2 != | signals 37 @ 2 != | signals 39 @ 2 != | { | -1 done<- } if
+    op 15 = op 17 = | op 18 = | {
+      | wifiNodes 11 @ 2 != b 0 hostPads 0 != | { | -1 done<- } if
+      { | { level | level wifiPhyPower } { up | 25 powerStage :state state 2 = op 17 >= & up & { | op 18 = { | poweredCal } { | poweredPma } ifelse } { | state } ifelse } powerCycle } :action
+      train { | action wlHost } { | action () } ifelse done<-
+    } if b 1 hostPads done<-
+  } if
+  op 5 = { | 1 done<- } if
+  op 6 = { | signals 25 @ 1 - done<- } if
+  op 7 = { | signals 27 @ 1 - done<- } if
+  op 8 = { | 2 signals 29 @ - done<- } if
+  op 11 = { | parentFields done<- } if
+  op 10 = { | clockModes ! { | -1 done<- } if
+    0 :v 0 11 { i | v 3 * modes i @ + :v } for v done<-
+  } if
+  0 :v 0 3 { i | v 2 * signals i 2 * 33 + @ + 1 - :v } for v
+} ::wifiStatus
+{ :done rx tx n let 0 :op 0 :v |
+  n 0 > rx 12 @ 0 = & { | rx n seedPart :v tx 0 v >$ message done<- } if
+  n 0 > rx 12 @ 46 = & {
+    | 12 n 11 + { i | rx i @ 33 < rx i @ 126 > | { | rx tx n consoleLine done<- } if } for
+    rx 12 n bytes$ switch$ '.profile 1 '.gates 2 '.pins 3 '.hold 4 '.held 5
+      '.phy 6 '.osc 7 '.auto 8 '.route 9 '.modes 10 '.parents 11 '.pads 12 '.active 13 '.level 14 '.power 15 '.cycleUs 16 '.pma 17 '.cal 18 '.resetBit 19 '.calBytes 20 '.rootStatus 21 '.root 22 '.wlUs 23 '.train 24
+      '.stage 25 '.state 26 '.speed 27 '.width 28 '.l0Us 29 '.command 30 '.caps 31 '.vendor 32 '.device 33 '.epCmd 34 '.cfg 35 '.enum 36 '.type0 37 '.size0 38 '.type2 39 '.size2 40 '.bars 41 '.mapStage 42 '.chipId 43 '.rev 44 '.chip 45 '.asset 46 '.span 47 '.coverage 48 '.cores 49 '.fabric 50 '.words 51 '.cpuTag 52 '.ramTag 53 '.pciTag 54 '.romPage 55 '.board 56 '.romPtr 57 '.hwStage 58 '.majorTag 59 '.minorTag 60 '.skuClass 61 '.cpuPage 62 '.cpuWrap 63 '.ramPage 64 '.ramWrap 65 '.pciPage 66 '.pciWrap 67 '.banks 68 '.bankStep 69 '.clockBits 70 '.resetTag 71 '.nRam 72 '.nRom 73 '.ramBytes 74 '.wake 75 '.wrappers 76 '.halt 77 '.cpuWraps 78 '.loadStep 79 '.powerTag 80 '.cpuBits 81 '.cpuReset 82 '.chunkUs 83 '.chunkBytes 84 '.written 85 '.block 86 '.firmware 87 '.result 88 '.offStep 89 '.vars 90 '.api 91 '.flows 92 '.queues 93 '.readyUs 94 '.indexBytes 95 0 end :op
+  } if
+  op ! { | rx tx n consoleLine done<- } if
+  arenaLeft 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
+  bootBlob op wifiStatus :v
+  v 0 < { | tx 2 " WiFi prerequisite missing" message done<- } if
+  tx 0 v >$ message
+} ::wifiLine
+&wifiLine consoleFlags 0 :@

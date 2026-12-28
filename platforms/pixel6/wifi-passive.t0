@@ -1,0 +1,92 @@
+// New local station address independent of the firmware entropy. Never log it.
+6 1 vector :localMac 6 1 vector :wantedPeer
+32 1 vector :privateName 0 1 vector :networkName 1 8 vector :association
+{ :bad rx n |
+  n 3 < n 34 > | networkName len | { | 0 bad<- } if
+  0 n 3 - { i | rx i 14 + @ privateName i :@ } for
+  privateName 0 n 2 - networkName sliceBytes
+} ::setName
+// Matched 14.4 uses the zero-initialized v1 layout, explicit SSID, BSSID
+// and one channel, no hints. The frame is never read from a console string.
+{ :bad page let 0 1 vector :v 0 1 vector :key |
+  networkName len 1 < networkName len 32 > | wantedPeer 0 @ 2 mod | { | 0 bad<- } if
+  wantedPeer joinAttempt :attempt attempt ! { | 0 bad<- } if attempt association 0 :@
+  page len 1024 != page elementBytes 4 != | { | 0 bad<- } if
+  page address 1536 + 83 1 v view ! " join" 8 + 4 1 key view ! | { | 0 bad<- } if
+  key v 0 wlCopy networkName len v 9 wlPut networkName v 13 wlCopy
+  255 v 45 :@ 16 v 49 wlPut 320 v 53 wlPut 400 v 57 wlPut 4294967295 v 61 wlPut
+  wantedPeer v 69 wlCopy 1 v 77 wlPut 48 v 81 :@ 208 v 82 :@ 1
+} ::targetJoin
+{ :bad rx |
+  rx 13 @ 96 != packed 1 @ 96 != | { | 0 bad<- } if
+  0 5 { i | rx 46 i + @ localMac i :@ rx 52 i + @ wantedPeer i :@ } for
+  localMac 0 @ 4 / 4 * 2 + localMac 0 :@ rx 34 seedPart
+} ::finishSeed
+// cur_etheraddr, UP, subscribe to scan completion, one passive 20 MHz dwell, GET_CHANNEL, SCAN_RESULTS, rxbufpost_sz, WPA2 settings, DOWN.
+[ 263 2 263 50 29 51 262 263 263 263 263 263 262 262 262 263 263 263 3 ] :radioCmd
+[ 20 4 45 74 12 8192 128 28 13 9 9 13 16 16 16 83 173 173 4 ] :radioSize
+// Primary BSS, single PSK AKM, CCMP and open-system 802.11 authentication.
+// These are the five settings preceding association. No PMK or join here.
+[ 48 20 1 0 0 15 172 4 1 0 0 15 172 4 1 0 0 15 172 2 0 0 ] :staRsn
+[ " wpaie" " wpa_auth" " auth" " wsec" " wpa_auth" " wlc_ver" " wpa_auth" " wsec" ] :staName
+[ 0 192 0 4 128 ] :staValue
+{ :bad page k let 0 1 vector :dst 0 1 vector :name staName k @ :s |
+  k 0 < k 7 > | { | 0 bad<- } if
+  s 8 + s len 1 name view ! page address 512 + k 128 * + radioSize k 7 + @ 1 dst view ! | { | 0 bad<- } if
+  s len 1 + :off k 5 >= { | name dst 0 wlCopy 1 bad<- } if
+  off k { | 4 } { | staRsn len } ifelse + dst len != { | 0 bad<- } if
+  name dst 0 wlCopy k { | staValue k @ dst off wlPut } { | staRsn dst off wlCopy } ifelse 1
+} ::stationOption
+{ :bad page j let 0 1 vector :dst 0 1 vector :name |
+  j 16 = {
+    | localMac 0 @ 4 mod 2 != page address 14 + 6 1 dst view ! | { | 0 bad<- } if
+    1601336675 page 0 :@ 1701344357 page 1 :@ 1684300146 page 2 :@ 114 page 3 :@
+    0 5 { i | localMac i @ dst i :@ } for
+  } if
+  j 17 = { | 1 page 512 :@ } if
+  // EVENTMSGS_SET_MASK, WLC_E_LINK plus WLC_E_SCAN_COMPLETE.
+  j 18 = {
+    | " event_msgs_ext" 8 + 14 1 name view page address 45 1 dst view & ! { | 0 bad<- } if
+    name dst 0 wlCopy 1 dst 15 :@ 3 dst 16 :@ 26 dst 17 :@ 1 dst 21 :@ 4 dst 22 :@
+  } if
+  j 19 = {
+    | 4718595 page 512 :@ 4294967295 page 522 :@ 196607 page 523 :@
+    1 page 524 :@ 4294967295 page 526 :@ 130 page 527 :@ 4294967295 page 528 :@
+    1 page 529 :@ 53296 page 530 :@
+  } if
+  j 22 = {
+    | " rxbufpost_sz" 8 + 12 1 name view page address 256 + 128 1 dst view & ! { | 0 bad<- } if
+    name dst 0 wlCopy
+  } if
+  j 21 = { | radioSize 5 @ page 512 :@ } if 1
+} ::radioSlot
+
+// API 7 event_data_len includes EtherType, Broadcom envelope and two pad bytes.
+// The event page is immutable until device quiescence. Expose only the code.
+2 4 vector :eventIssue
+{ :bad page off msg let msg 3 @ 65536 mod :n 0 1 vector :v |
+  0 eventIssue 1 :@ 1 eventIssue 0 :@ msg 1 @ 51 < msg 1 @ 58 > | msg 2 @ 65536 mod | { | 0 bad<- } if
+  2000 n + eventIssue 0 :@ n 74 < 2048 off n fits ! |
+  page len 1024 != | page elementBytes 4 != | { | 0 bad<- } if
+  3 eventIssue 0 :@ fence page address off + n 1 v view ! { | 0 bad<- } if
+  4 eventIssue 0 :@ v 12 be32 2288812033 != { | 0 bad<- } if
+  5 eventIssue 0 :@ v 18 be32 4120 != { | 0 bad<- } if
+  6 eventIssue 0 :@ v 22 be32 65538 != { | 0 bad<- } if
+  7 eventIssue 0 :@ v 44 be32 n 74 - != { | 0 bad<- } if
+  8 eventIssue 0 :@ v 70 wl16 { | 0 bad<- } if
+  v 28 be32 256 mod eventIssue 1 :@
+  v 28 be32 26 = v 32 be32 8 = & { | 0 eventIssue 0 :@ 264 bad<- } if
+  v 32 be32 { | 500 v 32 be32 256 mod + eventIssue 0 :@ 0 bad<- } if
+  v 28 be32 16 = {
+    | 12 eventIssue 0 :@ 0 1 vector :evt association 0 @ :attempt
+    attempt ! v 24 n 26 - evt sliceBytes ! | { | 0 bad<- } if
+    evt attempt .eventV2 ! { | 0 bad<- } if
+  } if
+  // wl_event_data_if_t. Only primary station add or update is applicable.
+  v 28 be32 54 = {
+    | 9 eventIssue 0 :@ n 79 < { | 0 bad<- } if
+    10 eventIssue 0 :@ v 72 @ v 75 @ | v 76 @ | v 74 @ 2 / 2 mod | { | 0 bad<- } if
+    11 eventIssue 0 :@ v 73 @ 1 != v 73 @ 3 != & { | 0 bad<- } if
+  } if
+  0 eventIssue 0 :@ v 28 be32
+} ::eventCode

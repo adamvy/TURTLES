@@ -1,0 +1,45 @@
+// Check against the enclosing span before forming any address.
+{ limit off size |
+  off 0 >= size 0 >= & off limit <= & size limit off - <= &
+} ::fits
+{ b off n dst |
+  b elementBytes 1 = b len off n fits & {
+    | b address off + n 1 dst view
+  } { | 0 } ifelse
+} ::sliceBytes
+{ b i |
+  b elementBytes 1 = b len i 4 fits & {
+    | b i @ 256 * b i 1 + @ + 256 * b i 2 + @ + 256 * b i 3 + @ +
+  } { | -1 } ifelse
+} ::be32
+
+// FDT v17 header and block extents only. Never infer the outer limit
+// from the blob's own totalsize. Empty strings blocks are legal.
+{ b let b 4 be32 :total b 8 be32 :pos b 12 be32 :names b 16 be32 :reserve
+        b 32 be32 :strings b 36 be32 :size |
+  b 0 be32 3490578157 = b 20 be32 17 = & b 24 be32 17 <= &
+  total 40 >= & total b len <= &
+  reserve 40 >= & reserve 8 mod 0 = & pos reserve 16 fits &
+  pos 4 mod 0 = & size 4 mod 0 = & size 4 >= &
+  names pos size fits & total names strings fits &
+} ::validHeader
+
+// Packed 32-bit pixels with pitch in bytes. Divide first so malformed
+// dimensions cannot wrap a row offset back into the backing.
+{ pixels w h pitch x y colour |
+  pixels elementBytes 4 = w 0 > & h 0 > & pitch 0 > &
+  pitch 4 mod 0 = & w pitch 4 / <= &
+  x 0 >= & x w < & y 0 >= & y h < & {
+    | h pixels len pitch 4 / / <= {
+      | colour pixels y pitch 4 / * x + :@ 1
+    } { | 0 } ifelse
+  } { | 0 } ifelse
+} ::pixel
+
+// Equal nonempty fixed word vectors. Reject overlap before the first write.
+{ :stop from into let from len 1 - :end from len 4 * :bytes from address into address - :gap |
+  from elementBytes 4 != into elementBytes 4 != | from len into len != | bytes 0 <= |
+  gap bytes < gap 0 bytes - > & | { | 0 stop<- } if
+  0 end { i | from i @ into i :@ } for fence
+  0 end { i | from i @ into i @ != { | 0 stop<- } if } for fence 1
+} ::copyWords

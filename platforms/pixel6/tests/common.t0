@@ -1,0 +1,230 @@
+2 localMac 0 :@ 2 wantedPeer 0 :@ 9 wantedPeer 5 :@
+64 1 vector :homeRecord 65 homeRecord 14 :@ 66 homeRecord 15 :@
+homeRecord 2 setName ! & homeRecord 35 setName ! & homeRecord 4 setName & homeRecord 4 setName ! &
+4206810 43 4 indexRange & 4206811 43 4 indexRange ! & 4849658 1 4 indexRange &
+4849658 2 4 indexRange ! & 4194302 2 4 indexRange ! & 2097152 0 4 indexRange ! &
+1 sm 1156 :@ mockRegs sm intact & 20 4 vector :rec 555 rec 0 :@
+{ | rec ringTokens setCommon } ::setTest
+47 ringTokens len = & 47 commonPages len = & 47 snapPages len = &
+2 boardInfo 3 :@ fixtureDomain stageControl & fixtureDomain stageControl ! &
+setTest 31 = & setTest ! & rec 0 @ 555 = & rec clearCommon & rec 0 @ 555 = &
+publishControl & 24 ipc 6 :@ 64 ipc 7 :@ 2 replySize 22 :@
+1919 snapPages 30 @ 512 :@ fixtureDomain stageRx ! & 4097 snapPages 30 @ 512 :@ fixtureDomain stageRx ! &
+2048 snapPages 30 @ 512 :@ 3 ipc 6 :@ fixtureDomain stageRx ! & 24 ipc 6 :@
+1 replySize 22 :@ fixtureDomain stageRx ! & 2 replySize 22 :@
+fixtureDomain stageRx & fixtureDomain stageRx ! & retireRx & retireList & retireList ! & retireControl & fixtureDomain .healthy &
+0 46 { i |
+  commonPages i @ .cpuPage :page page len 1024 = & page address 4096 mod ! &
+  bound page address 4096 / 262144 mod 4 / @ ! &
+} for
+4198400 ipc 13 :@ 4202496 ipc 18 :@ 4206592 ipc 19 :@ 4 ipc 4 :@
+1 4 { i | 4210688 i 256 * + ipc 13 i + :@ } for separateRings &
+4198450 ipc 16 :@ separateRings ! & 4198398 ipc 16 :@ separateRings ! &
+4211456 ipc 16 :@ controlRanges &
+4210944 ipc 16 :@ controlRanges ! & 4211456 ipc 16 :@
+22 4 vector :hdrA 15 4 vector :dirA
+1879376135 hdrA 0 :@ 1083453505 hdrA 20 :@ ipc 19 @ hdrA 12 :@
+0 4 { i | ipc 13 i + @ dirA i :@ } for hdrA dirA freshControl &
+1 dirA 12 :@ hdrA dirA freshControl ! & 0 dirA 12 :@ 1 hdrA 14 :@ hdrA dirA freshControl ! &
+0 4 vector :submitted commonPages 0 @ .cpuPage address 1280 4 submitted view &
+submitted 0 @ 25165835 = & submitted 1 @ 9 = & submitted 4 @ ringTokens 7 @ = &
+submitted 10 @ 41943049 = & submitted 11 @ 65534 = & submitted 16 @ ringTokens 6 @ = &
+commonPages 2 @ .cpuPage :response commonPages 7 @ .cpuPage :reply
+16777226 response 0 :@ 65534 response 1 :@ 1 response 3 :@ 16842741 response 5 :@
+33554444 response 6 :@ 9 response 7 :@ 65540 response 9 :@ 1 response 10 :@ 33619968 response 11 :@
+response reply checkVersion ! & 2 reply 0 :@ response reply checkVersion &
+8 response 7 :@ response reply checkVersion ! &
+4 2 vector :idxStorage 0 2 vector :idxView
+idxStorage address 1 2 idxView view & idxStorage address 4 + 1 2 idxView view ! &
+0 2 vector :secondIdx idxStorage address 4 + 1 2 secondIdx view &
+1 idxView 0 :@ 2 secondIdx 0 :@ idxStorage 0 @ 1 = & idxStorage 2 @ 2 = &
+4194302 2 4 indexArray & 4194303 2 4 indexArray ! & 4849658 2 4 indexArray ! &
+2097150 2 4 indexArray ! & 4194302 0 4 indexArray ! & 4194302 2 3 indexArray ! &
+submitted 32 @ 263 = & submitted 34 @ 1432 = & submitted 252 @ 263 = & submitted 254 @ 256 = &
+submitted 272 @ 262 = & submitted 274 @ 256 = &
+commonPages 6 @ .cpuPage 514 @ 135170 = & commonPages 6 @ .cpuPage 515 @ 1408 = &
+commonPages 18 @ .cpuPage 2 @ 135172 = & commonPages 18 @ .cpuPage 3 @ 236 = &
+commonPages 18 @ .cpuPage 512 @ 1853189987 = &
+34 4 vector :bar 6 bar 1 :@
+bar 4194302 6 selectIndex & bar 33 @ ! & bar 4194304 6 selectIndex & bar 33 @ 4194304 = &
+bar 4194302 2 selectIndex ! & bar 4194303 6 selectIndex ! & bar 33 @ 4194304 = &
+bar 4194302 6 selectIndex & bar 33 @ ! &
+0 1 vector :cName commonPages 18 @ .cpuPage address 2048 + 8 1 cName view &
+cName 0 7 bytes$ " country" =$ & cName 7 @ ! &
+9 response 7 :@ response 0 0 2 3 1 vector readBatch & 8 response 7 :@ response 0 0 2 3 1 vector readBatch ! &
+4828134 2 4 indexArray & 4849660 1 2 indexArray ! & 4849656 2 2 indexArray & 4849656 2 4 indexArray ! &
+0 1 vector :sName commonPages 20 @ .cpuPage address 9 1 sName view &
+sName 0 8 bytes$ " scan_ver" =$ & sName 8 @ ! & commonPages 20 @ .cpuPage 512 @ 64 = &
+submitted 312 @ 217 = & submitted 314 @ 260 = &
+commonPages 21 @ .cpuPage :testReply 393217 testReply 0 :@ 3 testReply 1 :@
+6 replySize 14 :@ 8 replySize 15 :@ 1 testReply 512 :@ 48 testReply 513 :@
+testReply scanLimits 2 = & registered 9 @ 3 = & registered 10 @ 1 = &
+2 testReply 512 :@ testReply scanLimits ! & 5 replySize 14 :@ testReply scanLimits ! &
+submitted 332 @ 263 = & submitted 352 @ 2 = & submitted 372 @ 263 = & submitted 374 @ 45 = &
+submitted 432 @ 50 = & submitted 472 @ 51 = & submitted 492 @ 262 = & submitted 512 @ 263 = & submitted 612 @ 262 = & submitted 712 @ 263 = & submitted 742 @ 263 = & submitted 762 @ 263 = & submitted 782 @ 3 = &
+commonPages 22 @ .cpuPage 3 @ 131186 = & commonPages 22 @ .cpuPage 512 @ 1 = &
+commonPages 24 @ .cpuPage :req req 512 @ 4718595 = & req 524 @ 1 = & req 525 @ ! & req 530 @ 53296 = &
+12 replySize 13 :@ 1 testReply 512 :@ 6 replySize 14 :@
+28195 snapPages 19 @ 514 :@ canListen ! & 1 snapPages 19 @ 514 :@ canListen &
+7 testReply 513 :@ canListen ! & 48 testReply 513 :@ 2 testReply 1 :@ canListen ! &
+submitted 473 @ 65536 / 2008 = & submitted 474 @ 8192 = & submitted 374 @ 45 = &
+submitted 462 @ 8200 = & submitted 464 @ ringTokens 27 @ = & submitted 484 @ ringTokens 30 @ 2048 + = &
+ringTokens 27 @ 4096 + ringTokens 28 @ = & ringTokens 28 @ 4096 + ringTokens 29 @ = &
+commonPages 26 @ .cpuPage 512 @ 8192 = & 4095 4 vector :parts
+pciDirect 0 parts 3 privatePart ! & pciDirect 0 parts -1 privatePart ! & pciDirect 0 parts 2 privatePart .cpuPage len 1024 = &
+0 4 vector :audit submitted address 1280 4 audit view & audit slotSizes &
+8192 65536 * 22 + audit 473 :@ 2008 audit 474 :@ audit slotSizes ! &
+2008 65536 * 22 + audit 473 :@ 8192 audit 474 :@ 2048 audit 462 :@ audit slotSizes ! &
+8200 audit 462 :@ audit slotSizes &
+8192 1 vector :recordsB 2 1 vector :testName 6 1 vector :picked
+65 testName 0 :@ 66 testName 1 :@ 12 recordsB 0 wlPut recordsB scanCount 1 = &
+4262 recordsB 0 wlPut 109 recordsB 4 wlPut 2 recordsB 8 wlPut
+109 recordsB 12 wlPut 4096 recordsB 16 wlPut
+109 recordsB 4108 wlPut 154 recordsB 4112 wlPut 2 recordsB 4116 :@ 9 recordsB 4121 :@
+17 recordsB 4124 :@ 2 recordsB 4126 :@ testName recordsB 4127 wlCopy
+132 recordsB 4224 wlPut 22 recordsB 4228 wlPut
+[ 48 20 1 0 0 15 172 4 1 0 0 15 172 4 1 0 0 15 172 2 0 0 ] recordsB 4240 wlCopy
+recordsB scanCount 3 = & recordsB testName 2 picked pickBss 4108 = & picked 5 @ 9 = &
+recordsB 2 picked peerMode 2 = & 7 picked 5 :@ recordsB 2 picked peerMode ! & 9 picked 5 :@
+21 recordsB 4241 :@ recordsB 2 picked peerMode 1 = & 20 recordsB 4241 :@
+recordsB testName 3 picked pickBss ! & 67 testName 1 :@ recordsB testName 2 picked pickBss ! &
+66 testName 1 :@ 21 recordsB 4241 :@ recordsB testName 2 picked pickBss ! & 20 recordsB 4241 :@
+23 recordsB 4228 wlPut recordsB scanCount ! & 22 recordsB 4228 wlPut
+33 recordsB 4126 :@ recordsB scanCount ! & 2 recordsB 4126 :@
+155 recordsB 4112 wlPut recordsB scanCount ! & 154 recordsB 4112 wlPut
+4261 recordsB 0 wlPut recordsB scanCount ! & 8193 recordsB 0 wlPut recordsB scanCount ! &
+
+submitted 380 @ 256 mod 13 = & submitted 381 @ 51 = & submitted 384 @ ringTokens 31 @ = &
+submitted 434 @ 74 = & 0 1 vector :maskText req address 45 1 maskText view &
+maskText 0 14 bytes$ " event_msgs_ext" =$ & maskText 15 @ 1 = & maskText 16 @ 3 = &
+maskText 17 @ 26 = & maskText 22 @ 4 = &
+6 4 vector :eventHeader 51 eventHeader 1 :@ 74 eventHeader 3 :@
+0 1 vector :ev snapPages 31 @ address 64 + 74 1 ev view &
+136 ev 12 :@ 108 ev 13 :@ 128 ev 14 :@ 1 ev 15 :@ 16 ev 20 :@ 24 ev 21 :@
+1 ev 23 :@ 2 ev 25 :@ 26 ev 31 :@ snapPages 31 @ 64 eventHeader eventCode 26 = &
+snapPages 31 @ 2000 eventHeader eventCode ! & 73 eventHeader 3 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+74 eventHeader 3 :@ 1 ev 35 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+0 ev 35 :@ 64 ipc 7 :@
+654311434 response 228 :@ 65534 response 229 :@ 65536 response 230 :@ 50 response 231 :@ 0 response 232 :@ 654442438 response 233 :@
+671088654 response 234 :@ 51 response 235 :@ 65536 response 236 :@ 74 response 237 :@ 0 response 238 :@ 671154295 response 239 :@
+687865868 response 240 :@ 28 response 241 :@ 65536 response 242 :@ 1310794 response 243 :@ 50 response 244 :@ 689242216 response 245 :@
+0 eventUsed 0 :@ 3 1 vector :flagsT
+response 19 38 40 flagsT readBatch & flagsT 19 batchDone ! &
+response 19 40 41 flagsT readBatch & flagsT 19 batchDone &
+671088652 response 234 :@ 28 response 235 :@ 65536 response 236 :@ 1310794 response 237 :@ 50 response 238 :@ 672465000 response 239 :@
+687865870 response 240 :@ 51 response 241 :@ 65536 response 242 :@ 74 response 243 :@ 0 response 244 :@ 687931511 response 245 :@
+0 eventUsed 0 :@ response 19 38 41 3 1 vector readBatch &
+671088654 response 234 :@ 51 response 235 :@ 65536 response 236 :@ 74 response 237 :@ 0 response 238 :@ 671154295 response 239 :@
+0 eventUsed 0 :@ response 19 38 41 3 1 vector readBatch ! &
+78 eventHeader 3 :@ snapPages 31 @ 64 eventHeader eventCode ! & eventIssue 0 @ 7 = &
+4 ev 47 :@ snapPages 31 @ 64 eventHeader eventCode 26 = &
+1 ev 70 :@ snapPages 31 @ 64 eventHeader eventCode ! & eventIssue 0 @ 8 = &
+0 ev 70 :@ 1 ev 35 :@ snapPages 31 @ 64 eventHeader eventCode ! & eventIssue 0 @ 501 = &
+submitted 411 @ 54 = & submitted 414 @ ringTokens 34 @ = &
+0 ev 35 :@ 47 ev 31 :@ 0 eventUsed 0 :@ eventHeader takeNotice 47 = &
+eventHeader takeNotice ! & 59 eventHeader 1 :@ eventHeader takeNotice ! &
+0 ev 35 :@ 54 ev 31 :@ 51 eventHeader 1 :@ 79 eventHeader 3 :@ 5 ev 47 :@
+0 1 vector :iface snapPages 31 @ address 136 + 5 1 iface view &
+1 iface 1 :@ snapPages 31 @ 64 eventHeader eventCode 54 = &
+2 iface 1 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+3 iface 1 :@ 1 iface 4 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+0 iface 4 :@ snapPages 31 @ 64 eventHeader eventCode 54 = &
+69 ev 31 :@ 8 ev 35 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+eventIssue 0 @ 508 = & eventIssue 1 @ 69 = &
+submitted 452 @ 29 = & submitted 444 @ ringTokens 30 @ = & submitted 454 @ 12 = &
+submitted 456 @ ringTokens 26 @ = & submitted 476 @ ringTokens 26 @ 2048 + = &
+submitted 496 @ ringTokens 26 @ 256 + = & commonPages 26 @ .cpuPage 0 @ ! &
+26 ev 31 :@ snapPages 31 @ 64 eventHeader eventCode 264 = &
+4 ev 35 :@ snapPages 31 @ 64 eventHeader eventCode ! &
+
+submitted 516 @ ringTokens 26 @ 512 + = & submitted 504 @ ringTokens 35 @ = &
+0 1 vector :rxName commonPages 26 @ .cpuPage address 256 + 128 1 rxName view &
+rxName 0 12 bytes$ " rxbufpost_sz" =$ & rxName 12 @ ! & submitted 494 @ 128 = &
+commonPages 1 @ .cpuPage :rxSlots
+0 23 { i |
+  i 8 * :at rxSlots at @ 25165841 i 16777216 * + = & rxSlots at 1 + @ 61 i + = &
+  rxSlots at 2 + @ 134217728 = & rxSlots at 3 + @ ! & rxSlots at 4 + @ ! & rxSlots at 5 + @ ! &
+  rxOwners i @ .cpuPage address :addr rxSlots at 6 + @ addr = & rxSlots at 7 + @ ! &
+  bound addr 4096 / 262144 mod 4 / @ ! &
+} for
+
+0 1 vector :staReq commonPages 26 @ .cpuPage address 512 + 768 1 staReq view &
+staReq 0 5 bytes$ " wpaie" =$ & staReq 5 @ ! & staReq 6 @ 48 = & staReq 8 20 2 wlRSN &
+staReq 128 8 bytes$ " wpa_auth" =$ & staReq 137 wl32 192 = &
+staReq 256 4 bytes$ " auth" =$ & staReq 261 wl32 ! &
+staReq 384 4 bytes$ " wsec" =$ & staReq 389 wl32 4 = &
+staReq 512 8 bytes$ " wpa_auth" =$ & staReq 521 wl32 128 = & staReq 640 7 bytes$ " wlc_ver" =$ &
+submitted 516 @ ringTokens 26 @ 512 + = & submitted 504 @ ringTokens 35 @ 0 + = &
+submitted 536 @ ringTokens 26 @ 640 + = & submitted 524 @ ringTokens 35 @ 2048 + = &
+submitted 556 @ ringTokens 26 @ 768 + = & submitted 544 @ ringTokens 36 @ 0 + = &
+submitted 576 @ ringTokens 26 @ 896 + = & submitted 564 @ ringTokens 36 @ 2048 + = &
+submitted 596 @ ringTokens 26 @ 1024 + = & submitted 584 @ ringTokens 37 @ 0 + = &
+submitted 616 @ ringTokens 26 @ 1152 + = & submitted 604 @ ringTokens 37 @ 2048 + = &
+
+ringTokens 0 @ 4096 + ringTokens 40 @ = & submitted 716 @ ringTokens 26 @ 1536 + = &
+submitted 704 @ ringTokens 39 @ = & submitted 644 @ ringTokens 38 @ 2048 + = &
+63 0 68 nextPost 64 = & 63 2 68 nextPost 66 = & 65 3 68 nextPost 67 = &
+63 64 68 nextPost -1 = & 63 6 68 nextPost -1 = & 65 0 68 nextPost -1 = &
+16 replySize 28 :@ 4 replySize 29 :@ 4 replySize 30 :@ 1048577 snapPages 37 @ 512 :@
+131086 snapPages 37 @ 515 :@ 128 snapPages 38 @ 0 :@ 4 snapPages 38 @ 512 :@
+207 registered 11 :@ readStation & registered 11 @ 14002207 = &
+192 snapPages 38 @ 0 :@ 207 registered 11 :@ readStation ! &
+
+0 1 vector :joinBytes commonPages 26 @ .cpuPage address 1536 + 83 1 joinBytes view &
+joinBytes 0 4 bytes$ " join" =$ & joinBytes 5 wl32 ! & joinBytes 9 wl32 2 = &
+joinBytes 13 2 bytes$ " AB" =$ & joinBytes 45 @ 255 = & joinBytes 49 wl32 16 = &
+joinBytes 53 wl32 320 = & joinBytes 57 wl32 400 = & joinBytes 61 wl32 4294967295 = &
+joinBytes 65 wl32 ! & joinBytes 69 @ 2 = & joinBytes 74 @ 9 = &
+joinBytes 77 wl32 1 = & joinBytes 81 wl16 53296 = & submitted 714 @ 83 = &
+submitted 661 @ 55 = & submitted 694 @ ringTokens 44 @ = & submitted 746 @ ringTokens 26 @ 2560 + = &
+submitted 766 @ ringTokens 26 @ 2816 + = & submitted 786 @ ringTokens 26 @ 1664 + = &
+submitted 744 @ 173 = & submitted 764 @ 173 = & submitted 754 @ ringTokens 46 @ = &
+submitted 774 @ ringTokens 46 @ 2048 + = &
+maskText 21 @ 1 = & 0 ev 35 :@ 16 ev 31 :@ 1 ev 27 :@ 2 ev 48 :@ 9 ev 53 :@
+snapPages 31 @ 64 eventHeader eventCode 16 = & wantedPeer 0 association 0 @ .linkedPeer &
+association 0 @ .joined ! &
+1083453505 ipc 8 :@ 113 1 vector :m1Test
+2 m1Test 0 :@ 2 m1Test 6 :@ 9 m1Test 11 :@ 136 m1Test 12 :@ 142 m1Test 13 :@
+2 m1Test 14 :@ 3 m1Test 15 :@ 95 m1Test 17 :@ 2 m1Test 18 :@
+m1Test openTx ! & 138 m1Test 20 :@ m1Test openTx & m1Test openTx ! &
+submitted 720 @ 73 16777216 * 8388611 + = & submitted 721 @ ! &
+submitted 722 @ 2 = & submitted 723 @ 133376 = & submitted 724 @ ! &
+submitted 725 @ 131072 = & submitted 727 @ 3145792 = & submitted 728 @ ringTokens 45 @ = &
+submitted 729 @ ! & submitted 730 @ 16777216 / 74 = &
+6 4 vector :flowReply 4 flowReply 0 :@ 65536 flowReply 2 :@ flowReply txFlow 0 @ .created ! &
+131072 flowReply 2 :@ flowReply txFlow 0 @ .created & flowReply txFlow 0 @ .created ! &
+64 1 vector :testPacket 48 1 vector :fakePTK m1Test fakePTK makeSecond ! &
+16 m1Test 22 :@ 67 m1Test 30 :@ 13 m1Test 62 :@ 11 sNonce 31 :@
+m1Test fakePTK makeSecond :testM2 testM2 len 135 = &
+association 0 @ testM2 135 localMac 0 keyFrame &
+testM2 30 @ 67 = & testM2 62 @ 11 = & testM2 113 @ 48 = &
+testM2 17 @ 117 = & testM2 21 net16 ! & testM2 132 @ 2 = &
+1 testPacket 36 :@ 31 testPacket 20 :@ 56 testPacket 52 :@
+commonPages 26 @ .cpuPage :keyPage 23 m1Test 79 :@ 32 m1Test 84 :@
+keyPage m1Test testPacket keySlots & keyPage m1Test testPacket keySlots ! &
+0 1 vector :keyWire keyPage 512 @ 8192 = & keyPage address 2560 + 512 1 keyWire view &
+keyWire 0 8 bytes$ " wsec_key" =$ & keyWire 9 wl32 ! & keyWire 13 wl32 16 = &
+keyWire 17 @ 31 = & keyWire 121 wl32 4 = & keyWire 170 @ 9 = &
+keyWire 265 wl32 1 = & keyWire 288 @ 56 = & keyWire 397 wl32 1 = &
+keyWire 408 @ 32 = & keyWire 409 @ 23 = & keyWire 421 @ ! &
+0 ev 27 :@ snapPages 31 @ 64 eventHeader eventCode 16 = &
+wantedPeer 0 association 0 @ .linkedPeer ! &
+4 1 vector :demoID 12 demoID 3 :@ 8 1 vector :offerLab
+1 demoID offerLab dhcpQuery :disc
+disc len 342 = & disc 14 20 netCheck ! & disc 278 be32 1669485411 = & disc 284 @ 1 = &
+disc demoID 2 offerLab dhcpReply ! &
+67 disc 34 netPut 68 disc 36 netPut 2 disc 42 :@
+[ 192 0 2 31 ] disc 58 wlCopy
+[ 53 1 2 54 4 192 0 2 1 51 4 0 0 1 44 1 4 255 255 255 0 255 ] disc 282 wlCopy
+disc demoID 2 offerLab dhcpReply & offerLab 3 @ 31 = & offerLab 7 @ 1 = &
+3 demoID offerLab dhcpQuery :selectLab selectLab 303 @ 31 = & selectLab 309 @ 1 = &
+5 disc 284 :@ disc demoID 5 offerLab dhcpReply &
+30 disc 61 :@ disc demoID 5 offerLab dhcpReply ! & 31 disc 61 :@
+1 disc 49 :@ disc demoID 5 offerLab dhcpReply ! & 12 disc 49 :@
+1 disc 41 :@ disc demoID 5 offerLab dhcpReply ! & 0 disc 41 :@
+255 disc 302 :@ disc demoID 5 offerLab dhcpReply ! & 0 disc 302 :@
+250 disc 283 :@ disc demoID 5 offerLab dhcpReply ! &
+
+0 rxPhase 128 = & 63 rxPhase 128 = & 64 rxPhase ! & 127 rxPhase ! & 128 rxPhase 128 = &
+60 findRx -1 = & 61 findRx 0 = & 84 findRx 23 = & 85 findRx -1 = &
+85 rxTicket 0 :@ 61 findRx -1 = & 85 findRx 0 = &

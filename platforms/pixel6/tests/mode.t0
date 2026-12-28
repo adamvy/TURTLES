@@ -1,0 +1,18 @@
+// No live display in this isolated test. Verify light refused the empty tree.
+!
+23 4 vector :gates
+2097152 gates 0 :@ 2097152 gates 16 :@ 3145728 gates 18 :@ 268435456 gates 22 :@
+gates 2147483648 modeFields &
+0 9 { j | modes j @ [ 2 1 2 1 2 2 1 2 1 2 ] j @ = & } for
+4294967295 gates 15 :@ gates 0 modeFields ! &
+// CPU test only. All addresses are backed by isolated QEMU RAM.
+0 4 vector :scratch 340000768 2 4 scratch view & 1 scratch 0 :@
+0 4 vector :scratch 277086656 2 4 scratch view & 256 scratch 0 :@
+2 signals 23 :@ 2 signals 38 :@ 2 signals 39 :@
+0 4 vector :scratch 339740192 1 4 scratch view & 16 scratch 0 :@
+0 4 vector :scratch 339740672 1 4 scratch view & 2415919104 scratch 0 :@
+0 4 vector :scratch 339763272 5 4 scratch view & 48 scratch 0 :@
+clockModes & modes 10 @ 1 = & modes 11 @ 2 = &
+0 4 vector :scratch 339740672 1 4 scratch view & 268435456 scratch 0 :@
+clockModes & modes 10 @ 0 = & modes 11 @ 0 = &
+0 signals 23 :@ clockModes ! &

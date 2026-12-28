@@ -1,0 +1,14 @@
+0 1 vector :allRows
+0 1 vector :firm 0 1 vector :piece
+allRows bootAsset & allRows 0 1763971 firm sliceBytes & firm len 1763971 = & firm address imageBase 12587008 + = &
+firm 1763968 3 piece sliceBytes & piece len 3 = & firm 1763968 4 piece sliceBytes ! &
+0 4 vector :assetWords firm address 512 4 assetWords view &
+firm address 512 4 assetWords view ! & assetWords ct copyChunk &
+firm 3 1 vector copyTail & firm 2 1 vector copyTail ! & 0 firm len withinRam &
+0 4 vector :wide firm address 32768 4 wide view & wide 32768 4 vector copyChunk &
+prepareRow 21388 = & trailer 5381 @ 3944486115 = & prepareRow ! &
+64 1 vector :part 48 part 13 :@ part 50 seedPart ! &
+0 part 13 :@ part 50 seedPart 48 = & part 50 seedPart ! &
+48 part 13 :@ part 50 seedPart 96 = & 96 part 13 :@ part 34 seedPart 128 = &
+trailer 32 @ 128 = & trailer 33 @ 4276994270 = & part 34 seedPart ! &
+0 eligible & 2 eligible ! & 4294967295 eligible ! &

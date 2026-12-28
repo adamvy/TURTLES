@@ -1,0 +1,51 @@
+// One linked AP, WPA2-PSK CCMP. Framing only. A Key packet never implies
+// authentication. The supplicant must check replay, MIC and installation.
+{ :bad station b n local incoming let incoming 6 * :src 0 :info |
+  b elementBytes 1 != n 113 < | n 1514 > | b len n < | local len 6 != |
+  local elementBytes 1 != | incoming 0 != incoming 1 != & | { | 0 bad<- } if
+  b src station .linkedPeer ! b 12 net16 34958 != | b 14 @ 1 < | b 14 @ 2 > |
+  b 15 @ 3 != | b 16 net16 n 18 - != | b 18 @ 2 != | b 111 net16 n 113 - != |
+  { | 0 bad<- } if
+  0 5 { j | b 6 src - j + @ local j @ != { | 0 bad<- } if } for
+  b 19 net16 :info incoming { | info 138 = info 5066 = | } { | info 266 = info 778 = | } ifelse
+} ::keyFrame
+// Primary station, best effort, no IFRM or aggregation. The transport owns
+// a dedicated coherent ring mapping and its lifetime, including teardown.
+{ :bad station frame flow epoch phase addr capacity items width local incoming let
+  10 4 vector :req 0 1 vector :macs 0 :state |
+  local { | station frame frame len local incoming keyFrame } { | station .joined } ifelse ! frame elementBytes 1 != | frame len 14 < | flow 2 < | flow 40 >= |
+  epoch 0 < | epoch 253 >= | phase 0 != phase 128 != & |
+  width 48 != width 56 != & | items 2 < | items 65535 > |
+  addr 0 <= | addr 4096 mod | capacity 4096 != | addr 68719472640 > |
+  items width * capacity > | { | 0 bad<- } if
+  req address 8 + 12 1 macs view ! { | 0 bad<- } if
+  0 5 { i |
+    frame i incoming 6 * + @ macs i :@
+    frame i 6 + incoming 6 * - @ macs i 6 + :@
+  } for
+  epoch 256 * phase + 65536 * 3 + req 0 :@ flow 65536 * req 5 :@
+  width 65536 * items + req 7 :@ addr 4294967296 mod req 8 :@ addr 4294967296 / req 9 :@
+  { m | m switch$
+    'liveFlow { self | local { | macs 0 station .linkedPeer } { | station .joined } ifelse }
+    'createRequest { self | state ! self .liveFlow & { | 1 :state req } { | 0 } ifelse }
+    'created { :skip msg self |
+      state 1 != self .liveFlow ! | msg elementBytes 4 != | msg len 6 != |
+      msg 0 @ 65536 mod 4 != | msg 1 @ | msg 2 @ 65536 / flow != | { | 0 skip<- } if
+      msg 2 @ 65536 mod { | 3 :state 0 } { | 2 :state 1 } ifelse
+    }
+    'stageTx { :skip page b n id bit slot self |
+      state 2 != self .liveFlow ! | slot len 4 * width != | b len 14 < |
+      b elementBytes 1 != | { | 0 skip<- } if
+      0 11 { i | b i @ macs i @ != { | 0 skip<- } if } for
+      local { | station b n local 0 keyFrame ! { | 0 skip<- } if } if
+      page b n id bit slot postTx
+    }
+    { self | 0 }
+  end }
+} ::frameFlow
+{ station frame flow epoch phase addr capacity items width local |
+  station frame flow epoch phase addr capacity items width local 0 frameFlow
+} ::linkFlow
+{ station frame flow epoch phase addr capacity items width |
+  station frame flow epoch phase addr capacity items width 0 linkFlow
+} ::stationFlow

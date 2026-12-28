@@ -1,0 +1,31 @@
+// A private page from the arena. Provider must account for exactly this page.
+// The device address comes only from the provider. There is no identity default.
+{ :bad provider outbound owner part let 0 4 vector :page
+  owner address 4095 + 4096 / 4096 * :base 0 :token 0 :state |
+  base owner address - 4092 > provider ! | outbound 0 != outbound 1 != & | { | 0 bad<- } if
+  owner elementBytes 4 != part 0 < | part owner len 1023 - 1024 / >= | { | 0 bad<- } if
+  base part 4096 * + 1024 4 page view ! { | 0 bad<- } if
+  { m | m switch$
+    'cpuPage { self | state ! { | page } { | 0 } ifelse }
+    'stagePage { :fail self |
+      state { | 0 fail<- } if
+      page outbound provider .mapPage :token token ! { | 0 fail<- } if
+      1 :state
+      token 0 < token 68719472640 > | token 4096 mod | { | 0 fail<- } if
+      page token outbound provider .syncDevice ! { | 0 fail<- } if
+      fence 2 :state token
+    }
+    'cancelStage { self |
+      state 1 = state 2 = | { | page token outbound provider .unmapPage
+        { | 0 :state 1 } { | 1 :state 0 } ifelse } { | 0 } ifelse
+    }
+    'publishPage { self | state 2 = { | 3 :state 1 } { | 0 } ifelse }
+    'retirePage { :fail self |
+      state 3 != { | 0 fail<- } if fence
+      page token outbound provider .syncCpu ! { | 0 fail<- } if
+      1 :state self .cancelStage
+    }
+    { self | 0 }
+  end }
+} ::privatePart
+{ provider outbound | provider outbound 2047 4 vector 0 privatePart } ::privatePage

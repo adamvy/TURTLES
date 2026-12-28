@@ -1,0 +1,10 @@
+&prepareRoot compile drop
+&prepareRoot compiled? &
+&calRun compile drop
+&prepareRoot compile drop
+&prepareRoot compiled? &
+&calRun compiled? &
+&phyLocks compile drop
+&phyLocks compiled? &
+&calibrate compile drop
+&calibrate compiled? &

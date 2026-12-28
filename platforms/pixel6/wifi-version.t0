@@ -1,0 +1,31 @@
+// One outstanding API 7 IOCTL. Private staging ring, no transport or doorbell.
+// Completion input must already be synchronized and owned by the consumer.
+{ :bad txProvider rxProvider id txn let txProvider 1 privatePage :tx rxProvider 0 privatePage :rx
+  30 4 vector :slots 4 4 vector :cursor 0 :state 0 :a 0 :b |
+  tx ! rx ! | id 0 <= | id 65534 >= | txn 1 < | txn 65535 > | { | 0 bad<- } if
+  1 cursor 2 :@
+  { m | m switch$
+    'submitVersion { :stop self |
+      state { | 0 stop<- } if
+      4 :state rx .stagePage :a a ! { | rx .cancelStage drop 0 stop<- } if
+      tx .stagePage :b b ! a b = | {
+        | rx .cancelStage drop tx .cancelStage drop 0 stop<-
+      } if
+      slots cursor 11 id a 2048 0 versionSlot slots cursor 9 65534 b 4 txn versionSlot & !
+      { | rx .cancelStage drop tx .cancelStage drop 0 stop<- } if
+      tx .publishPage rx .publishPage & ! { | 0 stop<- } if
+      fence 1 :state slots
+    }
+    'versionAck { :stop msg self |
+      state 1 != msg elementBytes 4 != | msg len 6 != | msg 0 @ 65536 mod 10 != |
+      msg 1 @ 65534 != | msg 2 @ | msg 3 @ 1 != | { | 0 stop<- } if
+      tx .retirePage ! { | 4 :state 0 stop<- } if 2 :state 1
+    }
+    'versionDone { :stop msg self |
+      state 2 != msg id txn versionReply ! | { | 0 stop<- } if
+      rx .retirePage ! { | 4 :state 0 stop<- } if 3 :state 1
+    }
+    'versionValue { self | state 3 = { | rx .cpuPage 0 @ } { | -1 } ifelse }
+    { self | 0 }
+  end }
+} ::versionExchange

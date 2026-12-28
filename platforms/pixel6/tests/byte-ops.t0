@@ -1,0 +1,9 @@
+{ a i n | n a i :@ a i @ 255 bitAnd 90 bitXor } ::putLow
+{ a |
+  a 1 427 putLow 241 = a -1 0 putLow 90 = & a 2 5 putLow 90 = & a 1 @ 171 = & a len 2 = &
+} ::checkLow
+{ a b | a b bitXor -1 bitAnd } ::allBits
+{ | 2 1 vector checkLow -1 4294967296 allBits -4294967297 = & } ::opCases
+opCases &
+&putLow compile drop &allBits compile drop &checkLow compile drop
+&putLow compiled? & &allBits compiled? & opCases &

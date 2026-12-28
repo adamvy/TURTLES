@@ -1,0 +1,63 @@
+// True entry-time physical arena addresses. Only the bus and radio are synthetic.
+{ state let 0 :table |
+  { m | m switch$
+    'bindDenied { b bank addr attr self |
+      b :table bank 2 = addr 16 * b address = & b address 65536 mod ! &
+      attr 1 = & b 4 @ ! & state 2 @ ! &
+    }
+    'syncLeaf { b i self let b i 4 / @ :v |
+      i 4 mod { | 0 i 4 mod 1 - { j | v 4 / :v } for } if
+      v 4 mod state 0 :@ state 1 @ 1 + state 1 :@ i state 4 :@
+      b table = state 3 @ ! &
+    }
+    { self | 0 }
+  end }
+} ::bankFixture
+65536 1 vector :scratch
+scratch 262143 0 2 s2Leaf & scratch 65535 @ 128 = & scratch 262144 0 1 s2Leaf ! &
+scratch 262142 0 1 s2Leaf & scratch 65535 @ 144 = & scratch 262143 0 1 s2Leaf ! &
+scratch 262143 2 0 s2Leaf & scratch 65535 @ 16 = & scratch 0 0 3 s2Leaf ! &
+5 8 vector :watch 1 watch 2 :@ 2 watch bankFixture s2Bank ! & 0 watch 2 :@
+4 watch bankFixture s2Bank ! & 2 watch bankFixture s2Bank :domain
+8192 1 wireOut outLog shadowMap 1 domain .s2Page :tx
+4096 0 wireIn inLog shadowMap 0 domain .s2Page :rx
+0 exchangeFixture tx rx 9 42 stationControl :ctl
+ssid 2 513 node ctl wifiStation :sta
+30 4 vector :slots 4 4 vector :cursor 6 4 vector :msg
+0 1 vector :inData wireIn address 4096 1 inData view &
+{ :bad evt id let evt len 26 + :n |
+  slots cursor 13 id rx .stagePage 2048 0 versionSlot ! { | 0 bad<- } if
+  rx .publishPage ! watch 0 @ 2 != | { | 0 bad<- } if
+  34924 inData 76 netPut 32769 inData 78 netPut n 18 - inData 80 netPut
+  0 inData 82 netPut 4120 inData 84 netPut 1 inData 86 netPut evt inData 88 wlCopy
+  14 msg 0 :@ 0 msg 2 :@ id msg 1 :@ n msg 3 :@ cursor 0 @ cursor 1 :@
+  rx msg id 64 sta takeEvent
+} ::feed
+ap 20 feed & doneScan 21 feed & watch 0 @ ! & outLog 3 @ 9 = &
+16 linkEvt 7 :@ 1 linkEvt 3 :@ linkEvt 22 feed & sta .joined ! &
+46 linkEvt 7 :@ 6 linkEvt 11 :@ linkEvt 23 feed & sta .joined &
+[ 192 168 4 1 ] octets 101 7 sta .startPing :arp
+12 4 vector :slot 0 1 vector :hdr 0 1 vector :payload
+slot address 8 + 14 1 hdr view & wireOut address 4096 1 payload view &
+{ :bad frame flow wire let sta frame flow 1 128 12288 4096 64 48 stationFlow :f |
+  f .createRequest ! { | 0 bad<- } if
+  4 msg 0 :@ 0 msg 1 :@ flow 65536 * msg 2 :@ msg f .created ! { | 0 bad<- } if
+  tx frame 42 27 128 slot f .stageTx ! watch 0 @ 1 != | { | 0 bad<- } if
+  hdr wire 0 wlCopy 0 27 { i | payload i @ wire i 14 + :@ } for
+  16 msg 0 :@ 27 msg 1 :@ tx msg 27 flow retireTx watch 0 @ ! &
+} ::sendFrame
+10 4 vector :done
+{ :bad wire id let 0 :frame |
+  rx id 1 128 postRx ! { | 0 bad<- } if wire inData 64 wlCopy
+  18 done 0 :@ id done 1 :@ 65536 done 2 :@ 2752512 done 3 :@ 65600 done 4 :@
+  rx done id 1 + 64 takeRx watch 0 @ 2 != | { | 0 bad<- } if
+  rx done id 64 takeRx :frame frame sta .incoming
+} ::receiveFrame
+42 1 vector :wire [ 2 0 0 0 0 1 192 168 4 1 ] octets :other
+arp 2 wire sendFrame & other netConfigure & wire 42 netReply 42 = & node netConfigure &
+wire 31 receiveFrame 42 = & rx .cpuPage address 4096 / 262144 mod watch 4 @ = & sta .pingOK ! &
+0 1 vector :request rx .cpuPage address 64 + 42 1 request view &
+request 3 wire sendFrame & tx .cpuPage address 4096 / 262144 mod watch 4 @ = & other netConfigure & wire 42 netReply 42 = & node netConfigure &
+wire 32 receiveFrame ! & sta .pingOK & watch 0 @ ! & domain .healthy &
+12 linkEvt 7 :@ linkEvt 24 feed & sta .pingOK ! &
+1 watch 3 :@ tx .stagePage ! & tx .cancelStage ! & domain .healthy ! & tx .cpuPage ! &

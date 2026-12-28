@@ -1,0 +1,33 @@
+// Match only the two banks used by PERST and WL_REG_ON.
+{ :bad b i base prop pin let wifiNodes i @ :p wifiNodes i 2 + @ :bank
+  wifiNodes 0 @ prop @ :g 0 :h |
+  p ! bank ! | { | 0 bad<- } if
+  b bank 14 @ numAt :h h 0 <= { | 0 bad<- } if
+  b p enabledNode b bank enabledNode & b p 1 @ " google,gs101-pinctrl" textAt &
+  b p 2 @ base 4096 regionUSB & b bank 61 @ sizeAt 0 = &
+  b bank 62 @ numAt 2 = & b g [ h pin 1 ] cellsMatch &
+} ::pinBinding
+{ b | b 4 340000768 60 0 pinBinding b 5 277086208 50 2 pinBinding & } ::wifiPins
+// 0 unknown, 1 clear, 2 set. Gate requests do not establish frequency.
+40 1 vector :signals
+{ bank off let bank off reg32 :v |
+  v 4294967295 = { | 0 } { | v 2097152 / 2 mod 1 + } ifelse
+} ::gateState
+{ :stop base shift bit i let 0 4 vector :pins 0 :v |
+  base 2 4 pins view ! { | 0 stop<- } if
+  pins 0 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v shift / 16 mod 1 = 1 + signals i :@
+  pins 4 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v bit / 2 mod 1 + signals i 1 + :@ 1
+} ::samplePin
+{ :stop b let 0 4 vector :cm 0 4 vector :pc [ 4 76 80 84 88 96 100 36 ] :offsets |
+  b wifiPins ! { | 0 stop<- } if
+  2 signals 8 :@
+  339746816 26 4 cm view ! { | 0 stop<- } if
+  0 7 { i | cm offsets i @ gateState signals i :@ } for
+  276832276 1 4 pc view ! { | 0 stop<- } if
+  pc 0 gateState signals 9 :@
+  signals 7 @ 2 = { | 340000768 1 1 10 samplePin ! { | 0 stop<- } if } if
+  signals 9 @ 2 = { | 277086656 256 4 12 samplePin ! { | 0 stop<- } if } if
+  2 signals 14 :@ 1
+} ::sampleWiFi

@@ -1,0 +1,11 @@
+// Single boot claim. Existing vector header, supplied backing, no second pool.
+// Initialize the owned page before any read. No USB address is published.
+0 4 vector :eventPage
+{ :bad let pageState 2 @ :base |
+  base 0 = base 4096 mod 0 != | base imageBase imageBytes + < | { | 0 bad<- } if
+  base 1024 4 eventPage view ! { | 0 bad<- } if
+  0 pageState 2 :@
+  0 1023 { i | 0 eventPage i :@ } for fence
+  eventPage address base = eventPage len 1024 = & eventPage elementBytes 4 = &
+  eventPage 0 @ 0 = & eventPage 1023 @ 0 = &
+} ::preparePage

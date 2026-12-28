@@ -1,0 +1,46 @@
+{ :stop let 0 :n 0 :ok |
+  0 6 { i | busProps i @ { | 0 stop<- } if } for
+  busProps 7 @ ! preparePage ! | { | 0 stop<- } if
+  eventPage address pageBase != pageEnd 4294967296 > | { | 0 stop<- } if
+  286376192 464 4 udc view ! { | 0 stop<- } if
+  udc peripheralHalted ! busOK ! | 1556 csr 1024 / 2 mod | { | 0 stop<- } if
+  startSetup :n
+  n 4 = { | receiveSetup :ok
+    ok rxState 2 @ 1 = & rxState 3 @ & rxState 4 @ & {
+      | fence 1 rxState 15 :@
+      eventPage 515 @ 2 mod ! {
+        | 2 rxState 15 :@
+        eventPage 514 @ 16777216 mod ! {
+          | 3 rxState 15 :@
+          eventPage 514 @ 268435456 / ! {
+            | 4 rxState 15 :@ eventPage 528 @ 16778880 = rxState 7 :@ handleSetup () drop
+          } if
+        } if
+      } if
+    } if
+  } if
+  busOK ! { | 0 stop<- } if
+  stopSetup rxState 6 :@
+  n 4 != { | n stop<- } if
+  ok ! rxState 2 @ ! | { | 4 stop<- } if
+  rxState 3 @ ! { | 5 stop<- } if
+  rxState 4 @ ! rxState 10 @ ! & { | 6 stop<- } if
+  rxState 10 @ { | 8 stop<- } if
+  7 rxState 7 @ +
+} ::firstRequest
+{ :stop let 0 1 vector :banks 0 1 vector :trigger idlePanel :surface 0 :n |
+  rdma 277 4 banks view decon 48 + 1 4 trigger view & ! { | 0 stop<- } if
+  banks trigger ready 12385 != { | 0 stop<- } if
+  scan 1296000 8 surface view ! { | 0 stop<- } if
+  surface 540 130 1800 60 12 4294967295 pair 4294901760 pair 4278190335 pair armTerminal ! { | 0 stop<- } if
+  firstRequest :n
+  banks trigger ready 12385 != { | 0 stop<- } if
+  bulkState 0 @ 2 >= { | 0 7 { i | bulkLog i @ haltChecks i :@ } for surface 0 1380 bars } if
+  surface n 1920 bars surface rxState 14 @ 2020 bars
+  surface rxState 12 @ 1540 bars
+  surface rxState 6 @ 8 * 1620 bars
+  rxState 13 @ { | surface rxState 11 @ 1700 bars surface idleStage 0 @ 1780 bars
+    surface rxState 14 @ 1140 bars surface rxState 15 @ 1220 bars } if
+  n 8 = rxState 6 @ &
+} ::showRequest
+{ | showRequest } { | 0 } ifelse

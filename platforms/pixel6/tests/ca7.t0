@@ -1,0 +1,17 @@
+// QEMU -machine none only. Addresses are isolated RAM in this test.
+!
+1034 4 vector :fakeE 721 4 vector :fakeD 7 4 vector :fakeA 34 4 vector :fakeC 2171 4 vector :fakeM
+17 fakeE 157 :@ 1614807044 fakeC 6 :@ 17289 fakeM 0 :@ 33 fakeM 1282 :@ 131584 fakeM 2170 :@
+73 romInfo 4 :@ 11 linkInfo 12 :@ 6 download 0 :@ 1 download 1 :@ 2752512 ramInfo 5 :@
+prepareRow 21388 = &
+64 1 vector :part part 50 seedPart 48 = & 48 part 13 :@ part 50 seedPart 96 = &
+96 part 13 :@ part 34 seedPart 128 = &
+0 4 vector :buffer 1614807040 1048576 4 buffer view &
+{ | download 0 @ 19 = {
+  | 4198400 buffer 163839 :@ 1048583 buffer 1024 :@ 4202496 buffer 1036 :@
+  0 4 { i | 4206592 i 128 * + buffer 2048 i + :@ } for
+  4206810 buffer 2050 :@ 2818088 buffer 2061 :@ 4 buffer 2062 :@
+} if 1 } consoleFlags 1 :@
+fakeE fakeD fakeA fakeC fakeM loadTest & download 0 @ 22 = & ipc 0 @ 7 = &
+ipc 4 @ 2 = & 4206810 43 2 indexRange & 4206810 43 4 indexRange & 4206811 43 4 indexRange ! &
+4194302 2 2 indexRange ! & 4849658 2 2 indexRange ! & 2097152 0 4 indexRange ! &

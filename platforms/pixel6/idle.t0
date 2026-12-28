@@ -1,0 +1,46 @@
+// Single test window. Only the standard counter reload, never change mode.
+1 1 vector :idleStage 0 8 vector :idlePanel
+{ :stop b let osTimer 0 @ :p wifiNodes 8 @ :cm 0 :src 0 :q |
+  p ! cm ! | b ! | { | 0 stop<- } if
+  b cm 1 @ " samsung,gs101-clock" textAt ! { | 0 stop<- } if
+  b cm 14 @ numAt :src p 58 @ :q
+  src 0 <= b q sizeAt 16 != | { | 0 stop<- } if
+  b q cellBE src != b q 8 + cellBE src != | b q 4 + cellBE 1 != | b q 12 + cellBE 1254 != | { | 0 stop<- } if
+  p 59 @ :q b q sizeAt 28 != { | 0 stop<- } if
+  b q 13 bytes$ " rate_watchdog" =$ b q 13 + @ ! & b q 14 + 13 bytes$ " gate_watchdog" =$ & b q 27 + @ ! &
+  b p 1 @ " google,gs101-cl0-wdt" textAt & b p 2 @ 268828672 256 regionUSB &
+  b p 66 @ numAt 0 = & b p 67 @ numAt 30 = & b p 40 @ numAt pathUSB 6 @ = &
+  p 68 @ p 69 @ | p 70 @ | p 71 @ | ! &
+} ::timerProfile
+{ w mode load | w 0 reg32 mode = w 4 reg32 load = & } ::sameTimer
+{ :stop let 0 4 vector :w tickRate :hz 0 :mode 0 :load 0 :prev 0 :now
+  0 :t 0 :epoch 0 :elapsed 0 :delta 0 :pings |
+  idlePanel len 1296000 != idlePanel address scan != | { | 0 stop<- } if
+  1 idleStage 0 :@ bootBlob timerProfile ! { | 0 stop<- } if
+  2 idleStage 0 :@ 268828672 3 4 w view ! hz 1000000 < | hz 1000000000 > | { | 0 stop<- } if
+  w 0 reg32 :mode mode 44857 != mode 110393 != & { | 0 stop<- } if
+  3 idleStage 0 :@ w 4 reg32 :load w 8 reg32 :prev
+  load 64000 < load 65535 > | prev load > | prev 8000 < | { | 0 stop<- } if
+  4 idleStage 0 :@ ticks :epoch epoch :t
+  { :quit |
+    ticks t - hz 2 / < { | 1 quit<- } if
+    w mode load sameTimer ! { | 0 quit<- } if
+    w 8 reg32 :now ticks t - :elapsed ticks :t prev now - hz * :delta
+    elapsed hz 2 * > now 6000 < | delta elapsed 1060 * hz 6 * - < | delta elapsed 1120 * hz 6 * + > | { | 0 quit<- } if
+    now :prev
+    now 16000 < t epoch - hz 118 * < & {
+      | pings 3 >= w mode load sameTimer ! | { | 0 quit<- } if
+      pings++ fence load w 2 :@ fence
+      w 8 reg32 :prev prev load > prev load 128 - < | w mode load sameTimer ! | { | 0 quit<- } if
+      pings 4 + idleStage 0 :@ idlePanel idleStage 0 @ 1780 bars
+    } if
+    1
+  }
+} ::timerGuard
+{ :stop let timerGuard :guard ticks :epoch tickRate :hz 0 :i |
+  guard ! { | 0 stop<- } if idlePanel 5 1540 bars
+  { | ticks epoch - hz 125 * < } {
+    | 0 :i { | i 18 < } { | hz 20 / waitTicks ! { | 0 stop<- } if i++ } while
+    takeEvents ! rxState 4 @ | guard () ! | { | 0 stop<- } if
+  } while 8 idleStage 0 :@ 1
+} ::idleWindow

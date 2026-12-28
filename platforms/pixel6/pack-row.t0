@@ -1,0 +1,12 @@
+// Matched ROW file. Retain whitespace, skip comments and blank lines.
+{ :stop src dst let 0 :skip 0 :column 0 :n 0 :ch 0 :i 0 :lf 0 :emit |
+  src elementBytes 1 != dst elementBytes 1 != | dst len src len < | { | 0 stop<- } if
+  { | i src len < } {
+    | src i @ :ch ch 10 = :lf
+    skip ch 35 = | lf ! & :skip
+    skip ! ch 13 != & lf ! & :emit
+    ch emit * dst n :@
+    n emit + lf column & + :n
+    column emit | lf ! & :column i++
+  } while n
+} ::packRow

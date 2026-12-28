@@ -1,0 +1,38 @@
+// Read-only USB observation after first light. Each result is the number
+// of consecutive matches. Never read beyond a failed prerequisite.
+{ :stop let 0 1 vector :pd 0 1 vector :phy 0 1 vector :cm 0 1 vector :g 0 :v |
+  treeUSB ! { | 0 stop<- } if
+  390471812 1 4 pd view ! { | 1 stop<- } if
+  pd 0 reg32 1 != { | 1 stop<- } if
+  390479536 1 4 phy view ! { | 2 stop<- } if
+  phy 0 reg32 3 != pd 0 reg32 1 != | { | 2 stop<- } if
+  285212672 2079 4 cm view ! { | 3 stop<- } if
+  cm usbClocks ! { | 3 stop<- } if
+  pd 0 reg32 1 != phy 0 reg32 3 != | { | 3 stop<- } if
+  286376192 393 4 g view ! { | 4 stop<- } if
+  g 32 reg32 858861872 != { | 4 stop<- } if
+  g 160 reg32 825765930 != { | 4 stop<- } if
+  g 16 reg32 2048 / 8 mod 4 != { | 5 stop<- } if
+  g 24 reg32 :v v 4 mod v 16 / 4 mod | { | 5 stop<- } if
+  g 256 reg32 :v v 2147483648 >= v 64 / 2 mod | { | 6 stop<- } if
+  g peripheralHalted { | 8 } { | 7 } ifelse
+} ::usbStatus
+// Mint = matched, gold = first mismatch, navy = skipped.
+{ surface n row let 0 :ink 0 :at 0 :end 0 :y |
+  0 7 { i | i n < { | mint } { | i n = { | gold } { | navy } ifelse } ifelse :ink
+    row 1380 = { | haltChecks i @ { | mint } { | gold } ifelse :ink } if
+    0 :y
+    { | y 10 < } { | row y + 540 * 130 + i 36 * + :at at 28 + :end
+      { | at end < } { | ink surface at :@ at++ } while y++
+    } while
+  } for fence
+} ::bars
+{ :stop let 0 1 vector :banks 0 1 vector :trigger 0 1 vector :surface 0 :n |
+  rdma 277 4 banks view decon 48 + 1 4 trigger view & ! { | 0 stop<- } if
+  banks trigger ready 12385 != { | 0 stop<- } if
+  scan 1296000 8 surface view ! { | 0 stop<- } if
+  usbStatus :n surface n 1300 bars
+  n 7 >= { | surface n 1380 bars } if
+  banks trigger ready 12385 =
+} ::showUSB
+{ | showUSB } { | 0 } ifelse

@@ -1,0 +1,54 @@
+{ x | x x * } ::squared
+{ x | x squared 3 + } ::plusThree
+{ x | x plusThree 2 * } ::scaled
+{ x | x scaled } ::pipeline
+{ x | x pipeline } ::tooDeep
+16 8 vector :treeStats 845276381 treeStats 0 :@
+{ fn slot let arenaLeft :prior |
+  5 fn () 56 = prior arenaLeft - treeStats slot :@
+} ::costTree
+&pipeline 1 costTree &
+&tooDeep compileTree &pipeline compiled? & &squared compiled? &
+&pipeline 2 costTree & &tooDeep 3 costTree &
+5 pipeline treeStats 4 :@ 5 squared treeStats 5 :@ 5 plusThree treeStats 6 :@ 5 scaled treeStats 7 :@
+&pipeline entry treeStats 8 :@ &tooDeep entry treeStats 9 :@
+{ slot let ticks :start 0 :n 0 :sum |
+  { | n 256 < } { | sum 5 pipeline + :sum n++ } while
+  ticks start - 1000000 * tickRate / treeStats slot :@ sum 14336 =
+} ::timePipeline
+13 timePipeline & 14 timePipeline & 15 timePipeline &
+&squared :oldSquare
+{ x | x 7 + } ::squared
+5 squared 12 = & 5 pipeline 56 = &
+oldSquare { fn | [ beginBody spill 16 100 load32 endBody ] } onWord
+oldSquare compile drop 5 pipeline treeStats 10 :@ 5 pipeline 206 = &
+5 tooDeep 206 = &
+{ n | n 1 + } ::incr
+{ n | n incr n incr + } ::both
+{ n | n both n + } ::addOriginal
+&addOriginal compileTree 5 addOriginal 17 = & 0 addOriginal 2 = &
+{ x | x 1 + :x x } ::writeLocal
+{ x | x writeLocal x + } ::writeCaller
+&writeCaller compileTree 5 writeCaller 11 = &
+{ :stop n | n 0 < { | 17 stop<- } if n } ::named
+{ x | x named 5 + } ::callNamed
+&callNamed compileTree -1 callNamed 22 = & 4 callNamed 9 = &
+{ x | { y | x y + :x x } } ::mutator
+&mutator compileTree 10 mutator :one 20 mutator :two
+2 one () 12 = & 3 two () 23 = & 4 one () 16 = &
+{ a b | a b - } ::difference
+{ a b | a b difference b + } ::sameLeft
+{ x | x 70000 sameLeft } ::bigTest
+&bigTest compileTree -22 bigTest -22 = & 7 17 difference -10 = &
+{ x | x 1 + } ::tickOne
+{ n | n tickOne tickOne tickOne tickOne tickOne tickOne } ::manyCalls
+&manyCalls compileTree 17 manyCalls 23 = &
+&manyCalls entry treeStats 11 :@ &bigTest entry treeStats 12 :@
+{ x | x i[ ] " 33 emit" eval } ::later
+&later compileTree 42 later 33 = swap 42 = & & &later compiled? ! &
+// Extend a formerly pure child. The parent must see the appended literal.
+{ x | x 1 + i[ ] } ::changeable
+{ x | x changeable } ::follows
+&follows compileTree 9 follows 10 = &
+" 33 emit" eval
+&changeable compiled? ! & 9 follows 33 = swap 10 = & &

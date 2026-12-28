@@ -1,0 +1,9 @@
+// Powered, configured PHY and its two known GPIO windows only. No ELBI access.
+// Refuse to sample locks if either pin is released. A successful sample is
+// diagnostic evidence only, never a request to change the reset state.
+{ :stop phy reset wlan |
+  reset 4 has32 wlan 4 has32 & ! { | -1 stop<- } if
+  reset wlan heldReset ! { | -1 stop<- } if
+  phy phyLocks :locks
+  reset wlan heldReset ! { | -1 stop<- } if locks
+} ::heldLocks

@@ -1,0 +1,144 @@
+// One challenge per association, no keys in console commands or history.
+1 8 vector :firstPacket
+// One frame in flight. Separate producer and completion indices for each ring.
+{ :bad c ring k let 0 2 vector :p 0 :i k :v |
+  c ipc 16 @ ring 4 * + p 6 indexFor ! { | -1 bad<- } if
+  fence p 0 @ :v
+  { | v k = i 120 < & } {
+    | tickRate k 2 < { | 500 } { | 60 } ifelse / waitTicks ! consoleFlags 1 @ () ! | livePair ! | arenaLeft 400000 < | { | -1 bad<- } if
+    fence p 0 @ :v i++
+  } while v k != v 64 < & livePair & { | v } { | -1 } ifelse
+} ::waitPacket
+{ :bad c index off k let 0 2 vector :p |
+  c ipc index @ off + p 6 indexFor ! p 0 @ k != | { | 0 bad<- } if
+  k 1 + 64 mod p 0 :@ fence p 0 @ k 1 + 64 mod =
+} ::advancePacket
+1 8 vector :packetOwner
+{ :bad c mem b k let 0 4 vector :slot 6 4 vector :msg k 1024 + :id |
+  224 registered 0 :@ k 0 < k 63 >= | snapPages 45 @ address k 48 * + 12 4 slot view ! | { | 0 bad<- } if
+  packetOwner 0 @ :h h ! { | pciDirect 1 sharedStorage 71 bindState 3 @ .s2Part :h h packetOwner 0 :@ } if
+  h ! { | 0 bad<- } if h .cpuPage ! { | 0 bad<- } if
+  225 registered 0 :@ k 2 < {
+    | h b b len id 128 slot txFlow 0 @ .stageTx
+  } {
+    | registered 7 @ 35 != txFlow 0 @ .liveFlow ! | b len 42 < |
+    b 12 net16 2048 != b 12 net16 2054 != & | { | 0 bad<- } if
+    0 5 { j | b 6 j + @ localMac j @ != { | 0 bad<- } if } for
+    h b b len id 128 slot postTx
+  } ifelse ! { | 0 bad<- } if
+  226 registered 0 :@ fence c 14 8 k advancePacket ! { | 0 bad<- } if
+  305419896 mem 2128 :@ fence
+  227 registered 0 :@ c 1 k waitPacket :v v k 1 + != { | 0 bad<- } if
+  228 registered 0 :@ snapPages 3 @ k v k 1 + msg wlSnapshot ! { | 0 bad<- } if
+  229 registered 0 :@ msg 2 @ registered 5 :@ h msg id 2 retireTx ! { | 0 bad<- } if
+  230 registered 0 :@ 0 registered 5 :@ c 17 4 k advancePacket
+} ::sendPacket
+// A packet remains CPU-owned until the next TX has copied any response.
+// New request IDs distinguish late completions. Reuse only the retired page.
+rxOwners len 4 vector :rxTicket
+2 4 vector :pendingRx
+{ :done id |
+  id 61 < { | -1 done<- } if
+  0 rxOwners len 1 - { j | rxTicket j @ id = { | j done<- } if } for -1
+} ::findRx
+{ n | n 64 / 2 mod 1 swap - 128 * } ::rxPhase
+{ :bad c mem let pendingRx 0 @ 1 - :owner pendingRx 1 @ :pos
+  0 2 vector :rd 0 2 vector :wr snapPages 1 @ :slots |
+  owner 0 < { | 1 bad<- } if
+  owner rxOwners len >= pos rxOwners len < | pos 500 >= | slots len 1024 != |
+  { | 0 bad<- } if
+  c ipc 15 @ 4 + rd 6 indexFor ! { | 0 bad<- } if fence rd 0 @ :r
+  r 64 >= pos 64 + r - 64 mod rxOwners len >= | { | 0 bad<- } if
+  c ipc 14 @ 4 + wr 6 indexFor ! wr 0 @ pos 64 mod != | { | 0 bad<- } if
+  rxOwners owner @ pos 61 + pos 1 + 253 mod pos rxPhase snapPages 30 @ 512 @ 65536 mod postSizedRx :item
+  item ! { | 0 bad<- } if
+  0 7 { j | item j @ slots pos 64 mod 8 * j + :@ } for
+  pos 61 + rxTicket owner :@ 0 pendingRx 0 :@ pos 1 + pendingRx 1 :@
+  fence pos 1 + 64 mod wr 0 :@ fence wr 0 @ pos 1 + 64 mod != { | 0 bad<- } if
+  305419896 mem 2128 :@ fence 1
+} ::repostRx
+{ :bad c k let 10 4 vector :m k 64 mod :at |
+  231 registered 0 :@ pendingRx 0 @ { | 0 bad<- } if
+  c 2 at waitPacket :v v 0 < v at = | v 64 + at - 64 mod rxOwners len > | { | 0 bad<- } if
+  232 registered 0 :@ snapPages 4 @ at v k 1 + 253 mod m wlSnapshot ! { | 0 bad<- } if
+  233 registered 0 :@ m 1 @ :id id findRx :owner owner 0 < { | 0 bad<- } if
+  rxOwners owner @ m id ipc 7 @ snapPages 30 @ 512 @ 65536 mod takeSizedRx :frame
+  frame ! { | 0 bad<- } if 0 rxTicket owner :@
+  234 registered 0 :@ c 17 8 at advancePacket ! { | 0 bad<- } if
+  k 2 >= { | owner 1 + pendingRx 0 :@ } if frame
+} ::nextRx
+// One use per RAM boot. Only binary provisioning, before the radio starts.
+32 1 vector :sessionPMK 32 1 vector :sNonce 64 1 vector :passBuf
+3 8 vector :joinState
+{ | sessionPMK wipeBytes passBuf wipeBytes sNonce wipeBytes 0 joinState 0 :@ } ::forgetJoin
+{ :bad rx n let rx 13 @ :part 0 1 vector :pass |
+  networkName len ! rx len 64 != | { | 0 bad<- } if
+  part 2 = n 42 = & joinState 0 @ ! & {
+    | 0 31 { i | rx i 14 + @ sNonce i :@ } for
+    0 3 { i | rx i 46 + @ labTarget i :@ rx i 50 + @ dhcpId i :@ } for
+    1 joinState 0 :@ 1 bad<-
+  } if
+  part 3 = n 34 = & joinState 0 @ 1 = & {
+    | 0 31 { i | rx i 14 + @ passBuf i :@ } for 2 joinState 0 :@ 2 bad<-
+  } if
+  part 4 != n 34 != | joinState 0 @ 2 != | { | 0 bad<- } if
+  0 30 { i | rx i 14 + @ passBuf i 32 + :@ } for
+  passBuf 0 rx 45 @ pass sliceBytes ! { | 0 bad<- } if
+  0 63 { i | 0 rx i :@ } for
+  ticks :t pass networkName sessionPMK stationPMK :ok passBuf wipeBytes
+  ticks t - 1000000 * tickRate / joinState 1 :@
+  ok ! { | 0 bad<- } if 3 joinState 0 :@ joinState 1 @
+} ::acceptJoin
+{ rx n | rx n acceptJoin :result rx wipeBytes result ! { | forgetJoin } if result } ::joinData
+{ :bad b ptk let 0 1 vector :an 135 1 vector :m |
+  b len 113 < b 19 net16 138 != | b 21 net16 16 != | b 31 32 an sliceBytes ! | { | 0 bad<- } if
+  sessionPMK wantedPeer localMac an sNonce ptk pairwiseKeys ! { | 0 bad<- } if
+  wantedPeer m 0 wlCopy localMac m 6 wlCopy
+  34958 m 12 netPut b 14 @ m 14 :@ 3 m 15 :@ 117 m 16 netPut 2 m 18 :@ 266 m 19 netPut
+  0 7 { j | b 23 j + @ m 23 j + :@ } for
+  sNonce m 31 wlCopy 22 m 112 :@ staRsn m 113 wlCopy
+  ptk m 0 keyMic { | m } { | 0 } ifelse
+} ::makeSecond
+{ :bad b m3 ptk keys let 113 1 vector :m |
+  m3 14 @ b 14 @ != m3 19 net16 5066 != | m3 21 net16 16 != | { | 0 bad<- } if
+  0 31 { i | b 31 i + @ m3 31 i + @ != { | 0 bad<- } if } for
+  m3 23 be32 b 23 be32 > m3 23 be32 b 23 be32 = m3 27 be32 b 27 be32 > & | ! { | 0 bad<- } if
+  ptk m3 apRsn keys verifyGroup ! { | 0 bad<- } if
+  wantedPeer m 0 wlCopy localMac m 6 wlCopy
+  34958 m 12 netPut m3 14 @ m 14 :@ 3 m 15 :@ 95 m 16 netPut 2 m 18 :@ 778 m 19 netPut
+  0 7 { j | m3 23 j + @ m 23 j + :@ } for
+  ptk m 0 keyMic { | m } { | 0 } ifelse
+} ::makeFourth
+// wl_wsec_key_t, primary BSS, AES-CCM. Two distinct 173-byte SET_VAR
+// requests in the unused tail after the scan length of the completed JOIN request page.
+{ :bad page b keys let 0 1 vector :name |
+  " wsec_key" 8 + 8 1 name view ! page len 1024 != | page elementBytes 4 != | { | 0 bad<- } if
+  0 1 { i |
+    0 1 vector :v page address 2560 + i 256 * + 173 1 v view ! { | 0 bad<- } if
+    0 172 { j | v j @ { | 0 bad<- } if } for
+    name v 0 wlCopy 16 v 13 :@ 4 v 121 :@
+    0 15 { j | keys 20 i 17 * + j + @ v j 17 + :@ } for
+    i {
+      | keys 36 @ v 9 :@ 1 v 141 :@
+      0 3 { j | b j 81 + @ v j 149 + :@ } for b 79 @ v 153 :@ b 80 @ v 154 :@
+    } { | wantedPeer v 165 wlCopy } ifelse
+  } for 1
+} ::keySlots
+{ :bad c mem ptk keys let firstPacket 0 @ :b commonPages 26 @ :h |
+  220 registered 0 :@ joinState 0 @ 3 != { | 0 bad<- } if
+  ticks :t b ptk makeSecond :m2 forgetJoin m2 ! { | 0 bad<- } if
+  ticks t - :t2
+  222 registered 0 :@ c mem m2 0 sendPacket ! { | 0 bad<- } if
+  c 1 nextRx :m3 m3 ! { | 0 bad<- } if
+  235 registered 0 :@ association 0 @ m3 m3 len localMac 1 keyFrame ! { | 0 bad<- } if
+  239 registered 0 :@ ticks :t b m3 ptk keys makeFourth :m m ! { | 0 bad<- } if
+  ticks t - t2 + 1000000 * tickRate / joinState 2 :@
+  240 registered 0 :@ c mem m 1 sendPacket ! { | 0 bad<- } if
+  241 registered 0 :@ h .retirePage ! { | 0 bad<- } if
+  242 registered 0 :@ h .cpuPage m3 keys keySlots ! { | 0 bad<- } if
+  243 registered 0 :@ h .stagePage ringTokens 26 @ != { | 0 bad<- } if
+  h .publishPage
+} ::localHandshake
+{ c mem let 48 1 vector :ptk 64 1 vector :keys |
+  c mem ptk keys localHandshake ptk wipeBytes keys wipeBytes forgetJoin
+} ::answerKey

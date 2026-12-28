@@ -1,0 +1,92 @@
+4 1 vector :labTarget 4 1 vector :dhcpId
+// Single direct IPv4 /24 station. A lease is usable only after a matching
+// ACK from the selected server. No routing, DNS, renewals or address reuse.
+{ kind xid offer let 342 1 vector :p |
+  0 5 { i | 255 p i :@ localMac i @ p i 6 + :@ localMac i @ p i 70 + :@ } for
+  2048 p 12 netPut 69 p 14 :@ 328 p 16 netPut 64 p 22 :@ 17 p 23 :@
+  30 33 { i | 255 p i :@ } for p 14 20 netCheck p 24 netPut
+  68 p 34 netPut 67 p 36 netPut 308 p 38 netPut
+  1 p 42 :@ 1 p 43 :@ 6 p 44 :@ xid p 46 wlCopy 128 p 52 :@
+  [ 99 130 83 99 53 1 ] p 278 wlCopy kind p 284 :@
+  61 p 285 :@ 7 p 286 :@ 1 p 287 :@ localMac p 288 wlCopy
+  [ 55 2 1 51 255 ] p 294 wlCopy
+  kind 3 = {
+    | 50 p 298 :@ 4 p 299 :@ 54 p 304 :@ 4 p 305 :@
+    0 3 { i | offer i @ p 300 i + :@ offer i 4 + @ p 306 i + :@ } for 255 p 310 :@
+  } if p
+} ::dhcpQuery
+{ b n let 65535 b 34 n netCheck - 65535 b 26 8 netCheck - + 17 + n + :s |
+  s 65536 mod s 65536 / + :s s 65536 mod s 65536 / + 65535 =
+} ::udpValid
+{ :bad b xid kind offer let b 38 net16 :n n 34 + :end 282 :i 0 :server 0 :lease 0 :mask 0 :msg 0 :done |
+  b len 286 < b 12 net16 2048 != | b 14 @ 69 != | b 23 @ 17 != |
+  b 34 net16 67 != | b 36 net16 68 != | n 252 < | end b len > |
+  b 16 net16 n 20 + != | b 20 net16 16384 mod | b 20 net16 16384 > |
+  b 42 net16 513 != | b 44 @ 6 != | b 46 be32 xid 0 be32 != |
+  b 278 be32 1669485411 != | b 14 20 netCheck | { | 0 bad<- } if
+  0 5 { j | b j 70 + @ localMac j @ != b 0 netAll ! b j @ localMac j @ != & | { | 0 bad<- } if } for
+  b 40 net16 { | b n udpValid ! { | 0 bad<- } if } if
+  { | i end < done ! & } {
+    | b i @ :t i++ t 255 = { | 1 :done } { | t {
+      | i end >= { | 0 bad<- } if b i @ :sz i++ end i sz fits ! { | 0 bad<- } if
+      t 53 = { | sz 1 != msg | { | 0 bad<- } if b i @ :msg } if
+      t 54 = { | sz 4 != server | { | 0 bad<- } if i :server } if
+      t 51 = { | sz 4 != lease | { | 0 bad<- } if b i be32 :lease } if
+      t 1 = { | sz 4 != mask | { | 0 bad<- } if b i be32 :mask } if
+      i sz + :i
+    } if } ifelse
+  } while
+  done ! msg kind != | server ! | { | 0 bad<- } if
+  b server @ ! b server @ 224 >= | b 58 @ ! | b 58 @ 224 >= | b 61 @ ! | b 61 @ 255 = |
+  { | 0 bad<- } if
+  kind 2 = {
+    | 0 3 { j | b 58 j + @ offer j :@ b server j + @ offer j 4 + :@ } for 1
+  } {
+    | b 58 be32 offer 0 be32 = b server be32 offer 4 be32 = &
+    kind 5 = & mask 4294967040 = & lease 60 >= &
+  } ifelse
+} ::dhcpReply
+// Match a single direct host, authenticated station only, recycle retired RX pages
+// after M1/M3. One TX in flight. WLC_DOWN follows success.
+1 1 vector :walk 1 4 vector :pingUs
+{ :bad c mem let 8 1 vector :leaseData 10 1 vector :node 2 :rx 2 :tx 0 :phase 0 :hits 0 :mark
+  0 :ping 0 :b 0 :n 0 :send 0 :started ticks :begin |
+  251 registered 0 :@ txFlow 0 @ .liveFlow ! registered 7 @ 35 != | { | 0 bad<- } if
+  1 dhcpId leaseData dhcpQuery :send
+  { | rx 192 < ticks begin - tickRate 29 walk 0 @ 20 * + * < & } {
+    | 252 phase + registered 0 :@ hits 1000 * rx + registered 5 :@
+    consoleFlags 1 @ () ! { | 275 registered 0 :@ 0 bad<- } if
+    send {
+      | c mem send tx sendPacket ! { | 0 bad<- } if tx++ 0 :send
+    } if
+    274 registered 0 :@ c mem repostRx ! { | 0 bad<- } if
+    c rx nextRx :b b ! { | registered 0 @ 10 * phase + registered 0 :@ 0 bad<- } if rx++
+    phase 2 < {
+      | b dhcpId phase 3 * 2 + leaseData dhcpReply {
+        | phase ! {
+          | 3 dhcpId leaseData dhcpQuery :send 1 :phase
+        } {
+          | localMac node 0 wlCopy 0 3 { i | leaseData i @ node i 6 + :@ } for
+          267 registered 0 :@ node netConfigure ! { | 0 bad<- } if
+          268 registered 0 :@ labTarget dhcpId 0 net16 dhcpId 2 net16 netPing :ping
+          ping ! { | 0 bad<- } if ping .resolve :send 2 :phase
+        } ifelse
+      } if
+    } {
+      | b ping .response :n
+      ping .answered {
+        | ticks started - 1000000 * tickRate / pingUs 0 :@ hits++
+        hits 6 walk 0 @ 4 * + = { | 0 registered 5 :@ 1 bad<- } if
+        280 hits + registered 0 :@ ticks :mark
+        { | ticks mark - tickRate 4 * < } {
+          | tickRate 25 / waitTicks ! consoleFlags 1 @ () ! | arenaLeft 500000 < | { | 0 bad<- } if
+        } while
+        ping .nextEcho :send send ! { | 0 bad<- } if ticks :started
+      } if
+      n { | 3 :phase ticks :started } {
+        | b len 42 >= b 12 net16 2054 = & b 28 be32 labTarget 0 be32 = & { | b netARP :n } if
+      } ifelse
+      n { | 0 1 vector :short b 0 n short sliceBytes ! { | 0 bad<- } if short :send } if
+    } ifelse
+  } while 270 phase + registered 0 :@ 0
+} ::airPing

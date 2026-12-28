@@ -1,0 +1,19 @@
+{ let 64 1 vector :rx 64 1 vector :tx 0 :i 1 :ok |
+  84 rx 0 :@ 48 rx 1 :@ 2 rx 2 :@ 2 rx 3 :@
+  1 rx 4 :@ 2 rx 5 :@ 32 rx 8 :@
+  { | i 32 < } { | i 37 * 13 + rx i 12 + :@ i++ } while
+  77 tx 0 :@
+  rx tx 63 513 echoRecord 0 = rx tx 64 512 echoRecord 0 = &
+  rx rx 64 513 echoRecord 0 = &
+  1 rx 63 :@ rx tx 64 513 echoRecord 0 = & 0 rx 63 :@
+  31 rx 8 :@ rx tx 64 513 echoRecord 0 = & 32 rx 8 :@
+  tx 0 @ 77 = & rx tx 64 513 echoRecord 64 = &
+  tx 3 @ 130 = & rx 3 @ 2 = &
+  0 :i
+  { | i 64 < } {
+    | i 3 != { | rx i @ tx i @ = ok & :ok } if i++
+  } while ok &
+} ::checkEcho
+checkEcho &
+&echoRecord compile drop
+&echoRecord compiled? & checkEcho &

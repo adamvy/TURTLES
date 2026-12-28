@@ -1,0 +1,16 @@
+{ s expected code let 64 1 vector :rx 64 1 vector :tx |
+  s rx putText rx tx s len consoleLine
+  tx 9 @ code = tx 12 tx 8 @ bytes$ expected =$ &
+} ::expect
+" 3 :labN" prompt 0 expect &
+" { x | x labN * } ::labTimes" prompt 0 expect &
+" 4 :labN" prompt 0 expect &
+" 14 labTimes print" " 42" nl +$ prompt +$ 0 expect &
+" labN print" " 4" nl +$ prompt +$ 0 expect &
+" view" " error unknown word" nl +$ prompt +$ 1 expect &
+" { x | x labTimes 1 + } ::labNext" prompt 0 expect &
+" 9 labNext print" " 28" nl +$ prompt +$ 0 expect &
+" { x | x } ::view" " use lab plus letters" nl +$ prompt +$ 2 expect &
+" { x | x x } ::labBad" " expected one result and ::labName" nl +$ prompt +$ 2 expect &
+" { x | x view } ::labBad" " error unknown word" nl +$ prompt +$ 1 expect &
+:savedOK " :labBad" " expected a value then :labName" nl +$ prompt +$ 2 expect savedOK &

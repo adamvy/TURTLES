@@ -1,0 +1,7 @@
+1 bank 0 :@ 0 bank 2 :@ 0 bank 3 :@ 1 pwrMock 0 :@
+0 4 vector :pm 341114880 1173 4 pm view &
+8 pm 252 :@ 4 pm 899 :@ 15 pm 890 :@
+0 4 vector :sr 340919204 1 4 sr view & 2 sr 0 :@
+poweredCal 17 = & calInfo 0 @ 2 = & calInfo 1 @ 450000 < &
+optionFixture 0 @ 268435456 = & bank wl padFields 9011 = &
+0 pwrMock 0 :@ poweredCal 0 = &

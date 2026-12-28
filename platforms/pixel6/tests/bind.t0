@@ -1,0 +1,31 @@
+5120 4 vector :mockRegs
+imageBase 1073741824 / :gb 4224 gb 2 * + :slot
+{ | gb { m | m switch$
+    'syncLeaf { table index self | mockRegs table index syncV1 }
+    'bindDenied { table bank encoded attr self | mockRegs bank table encoded attr bindCold }
+    { self | 0 }
+  end } s2Bank
+} ::fixtureBind
+fixtureBind ! & bindState 0 @ 1 = &
+285212672 mockRegs 24 :@ 1 mockRegs 0 :@ fixtureBind ! & bindState 0 @ 2 = &
+0 mockRegs 0 :@ 1 mockRegs slot 1 + :@ fixtureBind ! & bindState 0 @ 3 = &
+0 mockRegs slot 1 + :@ 35 mockRegs slot :@
+fixtureBind :fixtureDomain fixtureDomain .healthy & bindState 0 @ 7 = &
+mockRegs slot 1 + @ 1 = & mockRegs slot @ 4096 mod ! & mockRegs slot @ 35 != & mockRegs 0 @ ! &
+1158 4 vector :sm
+{ | mockRegs sm gb bindState 4 @ routePair } ::routeTest
+1 mockRegs 2048 :@ routeTest 1 = & sm 1028 @ ! &
+0 mockRegs 2048 :@ 2 sm 1157 :@ routeTest 2 = & sm 1028 @ ! &
+0 sm 1157 :@ 31 sm 1030 :@
+1 mockRegs 5119 :@ routeTest 4 = & mockRegs 0 @ ! & 0 mockRegs 5119 :@
+16 mockRegs 1 :@ routeTest 5 = & mockRegs 0 @ ! &
+11 mockRegs 1 :@ 1 mockRegs 5 :@ routeTest 7 = &
+mockRegs 0 @ 5 = & mockRegs 1 @ ! & mockRegs 5 @ ! & mockRegs 1024 @ 1 = &
+sm 1028 @ sm 1029 @ + sm 1156 @ + sm 1157 @ + 4 = & sm 1030 @ 31 = &
+routeTest 1 = & 7 routes 1 :@ mockRegs sm intact & 0 sm 1156 :@ mockRegs sm intact ! &
+0 1 vector :bound bindState 4 @ 65536 1 bound view &
+mockRegs bound -1 syncV1 ! & mockRegs bound 262144 syncV1 ! &
+1 mockRegs 2048 :@ mockRegs bound 7 syncV1 ! & mockRegs 1032 @ ! &
+0 mockRegs 2048 :@ mockRegs bound 7 syncV1 &
+mockRegs 1032 @ 65539 = & mockRegs 1033 @ gb 262144 * 7 + = &
+mockRegs 1034 @ gb 262144 * 8 + = &

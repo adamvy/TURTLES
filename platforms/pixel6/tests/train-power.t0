@@ -1,0 +1,3 @@
+{ bit addr count bytes let 0 4 vector :mock |
+  addr count bytes mock view ! { | 1 } { | bit mock 0 :@ 0 } ifelse
+} ::mockRequest

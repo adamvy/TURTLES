@@ -1,0 +1,20 @@
+// Negotiated API 7 PCIe XOR mode. Check parity per bit, including the marker.
+// Caller owns a synchronized snapshot and advances the consumer only on success.
+{ :reject msg epoch let msg len :n 1 :bit 0 :parity |
+  msg elementBytes 4 != n 6 != n 10 != & | epoch 0 < | epoch 253 >= |
+  msg 0 @ 16777216 / epoch != | msg 0 @ 256 mod ! | { | 0 reject<- } if
+  0 31 { j |
+    msg 0 @ bit / msg 1 @ bit / + msg 2 @ bit / + msg 3 @ bit / + msg 4 @ bit / + msg 5 @ bit / + :parity
+    n 10 = { | parity msg 6 @ bit / + msg 7 @ bit / + msg 8 @ bit / + msg 9 @ bit / + :parity } if
+    parity 2 mod { | 0 reject<- } if bit 2 * :bit
+  } for 1
+} ::wlComplete
+// A single receiver per ring. Freeze a slot before inspecting it.
+{ :reject page consumer producer epoch msg let msg len :n consumer n * :off |
+  page elementBytes 4 != page len 1024 != | consumer 0 < | consumer 64 >= |
+  producer 0 < | producer 64 >= | consumer producer = | n 6 != n 10 != & |
+  msg elementBytes 4 != | page address page address 4096 + msg address msg address n 4 * + overlaps |
+  { | 0 reject<- } if
+  fence 0 n 1 - { i | page off i + @ msg i :@ } for fence
+  msg epoch wlComplete
+} ::wlSnapshot

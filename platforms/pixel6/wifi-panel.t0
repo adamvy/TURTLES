@@ -1,0 +1,14 @@
+// Two rows. Cyan is set, amber clear, navy unavailable. End in amber then cyan.
+{ :stop let 0 1 vector :surface 0 :pos 0 :ink 0 :x |
+  clockModes ! { | 0 stop<- } if
+  scan 1296000 8 surface view ! { | 0 stop<- } if
+  1 modes 12 :@ 2 modes 13 :@
+  0 13 { i |
+    modes i @ switch 1 gold 2 mint navy end :ink
+    0 43 { y |
+      690 i 7 / 110 * + y + 540 * 63 + i 7 mod 60 * + :pos
+      0 :x { | x 45 < } { | ink surface pos x + :@ x++ } while
+    } for
+  } for fence 1
+} ::showModes
+{ | showModes } { | 0 } ifelse

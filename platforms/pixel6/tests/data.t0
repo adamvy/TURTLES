@@ -1,0 +1,110 @@
+// Synthetic station events. An event alone cannot prove a live association.
+6 1 vector :peer 2 peer 0 :@ 9 peer 5 :@
+48 1 vector :evt 2 evt 1 :@ 2 evt 24 :@ 9 evt 29 :@
+peer joinAttempt :attempt attempt .joined ! &
+16 evt 7 :@ 1 evt 3 :@ 1 evt 46 :@ evt attempt .eventV2 ! &
+0 evt 46 :@ 8 evt 29 :@ evt attempt .eventV2 ! & 9 evt 29 :@
+1 evt 23 :@ evt attempt .eventV2 ! & 0 evt 23 :@
+evt attempt .eventV2 & attempt .joined ! &
+46 evt 7 :@ 6 evt 11 :@ evt attempt .eventV2 & attempt .joined &
+peer joinAttempt :failed 7 evt 11 :@ evt failed .eventV2 &
+6 evt 11 :@ evt failed .eventV2 ! & failed .joined ! &
+1024 4 vector :rxWire 1024 4 vector :txWire 8 8 vector :rxLog 8 8 vector :txLog
+4294971392 0 rxWire rxLog shadowMap 0 privatePage :rxPage
+8192 1 txWire txLog shadowMap 1 privatePage :txPage
+0 1 vector :inData 0 1 vector :outData
+rxWire address 4096 1 inData view & txWire address 4096 1 outData view &
+10 4 vector :rxDone 18 rxDone 0 :@ 19 rxDone 1 :@ 65536 rxDone 2 :@
+6 4 vector :txDone 16 txDone 0 :@ 27 txDone 1 :@ 131072 txDone 2 :@
+{ packet expected slotWords off fallback let 0 :post 0 :f 0 :n slotWords 4 vector :slot
+  0 1 vector :desc 6 4 vector :created 0 :flow 0 :req off :at 0 :ok |
+  off ! { | fallback :at } if
+  rxPage 19 1 128 postRx :post
+  post len 8 = post 0 @ 25165841 = & post 1 @ 19 = & post 2 @ 134217728 = &
+  post 6 @ 4096 = & post 7 @ 1 = & rxPage .cpuPage ! & :ok
+  0 packet len 1 - { i | packet i @ inData i at + :@ } for
+  packet len 65536 * rxDone 3 :@ 67552 rxDone 4 :@
+  rxPage rxDone 19 fallback takeRx ! ok & :ok
+  131072 off + rxDone 4 :@ rxPage rxDone 19 fallback takeRx ! ok & :ok
+  65536 off + rxDone 4 :@ rxPage rxDone 20 fallback takeRx ! ok & :ok
+  rxPage rxDone 19 fallback takeRx :f f len packet len = ok & :ok
+  rxPage rxDone 19 fallback takeRx ! ok & :ok
+  f f len netReply :n n expected len = ok & :ok
+  attempt f 2 1 128 12288 4096 128 slotWords 4 * stationFlow ! ok & :ok
+  attempt f 2 1 128 12288 4096 64 slotWords 4 * stationFlow :flow
+  4 created 0 :@ 131072 created 2 :@
+  created flow .created ! ok & :ok
+  flow .createRequest :req req 0 @ 25165827 = req 5 @ 131072 = & ok & :ok
+  req 7 @ slotWords 262144 * 64 + = req 8 @ 12288 = & ok & :ok
+  txPage f n 27 128 slot flow .stageTx ! ok & :ok
+  196608 created 2 :@ created flow .created ! ok & :ok
+  131072 created 2 :@ created flow .created ok & :ok
+  created flow .created ! ok & :ok
+  txPage f n 27 128 slot flow .stageTx ok & :ok
+  slot address slotWords 4 * 1 desc view ok & :ok
+  0 13 { i | desc 8 i + @ expected i @ = ok & :ok } for
+  14 n 1 - { i | outData i 14 - @ expected i @ = ok & :ok } for
+  ok slot 0 @ 8388623 = & slot 1 @ 27 = & desc 22 @ 1 = & desc 23 @ 1 = &
+  slot 8 @ 8192 = & slot 9 @ 0 = & slot 10 @ n 14 - 65536 * = &
+  slot 11 @ 0 = & txPage .cpuPage ! & txPage txDone 27 3 retireTx ! &
+  txPage txDone 27 2 retireTx & txPage txDone 27 2 retireTx ! &
+} ::packetCheck
+[ 255 255 255 255 255 255 2 0 0 0 0 1 8 6 0 1 8 0 6 4 0 1 2 0 0 0 0 1 192 0 2 1 0 0 0 0 0 0 192 0 2 2 ] [ 2 0 0 0 0 1 2 0 0 0 0 2 8 6 0 1 8 0 6 4 0 2 2 0 0 0 0 2 192 0 2 2 2 0 0 0 0 1 192 0 2 1 ] 12 64 0 packetCheck &
+[ 2 0 0 0 0 2 2 0 0 0 0 1 8 0 69 0 0 28 1 65 0 0 51 1 2 157 192 0 2 1 192 0 2 2 8 0 75 49 171 205 1 1 ] [ 2 0 0 0 0 1 2 0 0 0 0 2 8 0 69 0 0 28 0 0 64 0 64 1 182 221 192 0 2 2 192 0 2 1 0 0 83 49 171 205 1 1 ] 14 0 128 packetCheck &
+rxLog 3 @ 2 = & txLog 3 @ 2 = &
+rxPage 9 253 0 postRx ! & rxPage 9 0 1 postRx ! &
+txPage inData 14 1 0 12 4 vector postTx ! &
+txPage inData 42 1 0 13 4 vector postTx ! &
+6 evt 7 :@ evt attempt .eventV2 & attempt .joined ! &
+peer joinAttempt :station
+30 4 vector :eventSlots 4 4 vector :eventIdx 6 4 vector :eventDone
+14 eventDone 0 :@ 74 eventDone 3 :@
+0 evt 11 :@ 16 evt 7 :@
+34924 inData 76 netPut 32769 inData 78 netPut 56 inData 80 netPut
+0 inData 82 netPut 4120 inData 84 netPut 1 inData 86 netPut
+{ id let 0 :ok |
+  0 47 { i | evt i @ inData i 88 + :@ } for
+  id eventDone 1 :@
+  eventSlots eventIdx 13 id rxPage .stagePage 2048 0 versionSlot :ok
+  rxPage .publishPage ok & rxPage eventDone id 2020 station takeEvent ! &
+  rxPage eventDone id 1 + 64 station takeEvent ! &
+  rxPage eventDone id 64 station takeEvent &
+} ::feedEvent
+21 feedEvent & station .joined ! & eventSlots 0 @ 65536 mod 13 = &
+46 evt 7 :@ 6 evt 11 :@ 22 feedEvent & station .joined &
+12 evt 7 :@ 1 eventIdx 1 :@ 23 feedEvent & station .joined ! &
+0 4 vector :aliasSlot txPage .cpuPage address 12 4 aliasSlot view &
+txPage inData 42 4 0 aliasSlot postTx ! &
+// Only bounded EAPOL-Key traffic can use a handshake flow before authorization.
+peer joinAttempt :fresh 113 1 vector :keyPkt 6 1 vector :ours 2 ours 0 :@ 11 ours 5 :@
+2 keyPkt 0 :@ 9 keyPkt 5 :@ 2 keyPkt 6 :@ 11 keyPkt 11 :@
+34958 keyPkt 12 netPut 2 keyPkt 14 :@ 3 keyPkt 15 :@ 95 keyPkt 16 netPut
+2 keyPkt 18 :@ 778 keyPkt 19 netPut
+fresh keyPkt 113 ours 0 keyFrame ! &
+0 evt 11 :@ 16 evt 7 :@ 1 evt 3 :@ evt fresh .eventV2 & fresh .joined ! & fresh keyPkt 113 ours 0 keyFrame &
+fresh keyPkt 112 ours 0 keyFrame ! & fresh keyPkt 113 ours 1 keyFrame ! &
+fresh keyPkt 2 1 128 12288 4096 64 48 stationFlow ! &
+fresh keyPkt 2 1 128 12288 4096 64 48 ours linkFlow :keyRing keyRing .createRequest ! ! &
+6 4 vector :accept 4 accept 0 :@ 131072 accept 2 :@ accept keyRing .created &
+12 4 vector :outSlot
+2048 keyPkt 12 netPut txPage keyPkt 113 27 128 outSlot keyRing .stageTx ! &
+34958 keyPkt 12 netPut 1 keyPkt 112 :@ txPage keyPkt 113 27 128 outSlot keyRing .stageTx ! &
+0 keyPkt 112 :@ txPage keyPkt 113 27 128 outSlot keyRing .stageTx & txPage txDone 27 2 retireTx &
+138 keyPkt 19 netPut 11 keyPkt 5 :@ 9 keyPkt 11 :@ fresh keyPkt 113 ours 1 keyFrame &
+8 keyPkt 11 :@ fresh keyPkt 113 ours 1 keyFrame ! & 9 keyPkt 11 :@
+6 evt 7 :@ evt fresh .eventV2 & fresh keyPkt 113 ours 1 keyFrame ! & keyRing .liveFlow ! &
+// A receive completion must fit inside the negotiated span, even if the
+// backing page is larger. Invalid completions never transfer ownership.
+rxPage 61 1 128 1919 postSizedRx ! & rxPage 61 1 128 4097 postSizedRx ! &
+rxPage 61 1 128 1920 postSizedRx 2 @ 1920 65536 * = &
+61 rxDone 1 :@ 14 65536 * rxDone 3 :@ 65536 1907 + rxDone 4 :@
+rxPage rxDone 61 64 1920 takeSizedRx ! & rxPage .cpuPage ! &
+65536 1906 + rxDone 4 :@ rxPage rxDone 61 64 1920 takeSizedRx len 14 = &
+rxPage 62 2 128 4096 postSizedRx 2 @ 4096 65536 * = &
+62 rxDone 1 :@ 65536 4082 + rxDone 4 :@ rxPage rxDone 62 64 4096 takeSizedRx len 14 = &
+
+rxPage 63 3 128 2048 postSizedRx len 8 = & 63 rxDone 1 :@ 64 rxDone 4 :@
+1 rxDone 2 :@ rxPage rxDone 63 64 takeRx ! &
+131072 rxDone 2 :@ rxPage rxDone 63 64 takeRx ! &
+0 rxDone 2 :@ 131136 rxDone 4 :@ rxPage rxDone 63 64 takeRx ! &
+64 rxDone 4 :@ rxPage rxDone 63 64 takeRx len 14 = &

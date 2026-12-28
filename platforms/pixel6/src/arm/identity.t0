@@ -1,0 +1,23 @@
+// 32-bit identity space. Five 4 KiB tables in the zeroed gap before the stack.
+// MAIR 0 = Device-nGnRnE, 1 = WB, 2 = NC. Non-VM addresses stay Device, XN.
+ticks :mappingStart
+{ :bad let imageBase :base base 331776 + :root 0 8 vector :t
+    27021597764222976 :xn base 2097152 / 512 - :slot |
+  base 2147483648 < base 2097152 mod | slot 1529 > | { | 0 bad<- } if
+  root 2560 8 t view ! { | 0 bad<- } if
+  xn 1025 + t 0 :@ xn 1073741824 + 1025 + t 1 :@
+  root 4099 + t 2 :@ root 8195 + t 3 :@
+  0 1023 { i | xn 2147483648 + i 2097152 * + 1025 + t i 512 + :@ } for
+  // First and last blocks need individual pages. Middle blocks are all WB.
+  root 12291 + t slot :@ root 16387 + t slot 6 + :@
+  1 5 { i | base i 2097152 * + 1797 + t slot i + :@ } for
+  0 511 { i | base i 4096 * + 1799 + t i 1536 + :@
+    base 12582912 + i 4096 * + xn + 1027 + t i 2048 + :@ } for
+  base 12582912 + 1799 + t 2048 :@
+  81 85 { i | base i 4096 * + xn + 1927 + t i 1536 + :@ } for
+  sharedBoot { | 353 511 { i | base i 4096 * + xn + 1803 + t i 1536 + :@ } for } if
+  fence 1
+} () :tablesReady
+ticks mappingStart - 1000000 * tickRate / :mappingUs
+{ | tablesReady { | cacheOn 4101 bitAnd 4101 = } && } ::enableMemory
+tablesReady

@@ -1,0 +1,18 @@
+// Binary Ethernet on this image only. Keep the receiver intact for duplicate detection.
+1 1 vector :echoCount
+{ :done rx tx n let 0 :size 0 1 vector :replyFrame |
+  n 0 = {
+    | 1 consoleFlags 2 :@ tx 0 " bye" message done<-
+  } if
+  n 5 = { | rx 12 n bytes$ " .free" =$ { | tx 0 arenaLeft >$ message done<- } if } if
+  n 6 = { | rx 12 n bytes$ " .count" =$ { | idlePanel echoCount 0 @ 1700 bars tx 0 echoCount 0 @ >$ message done<- } if } if
+  arenaLeft 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
+  n 42 < tx address 12 + n 1 replyFrame view ! | { | 1 tx 9 :@ done<- } if
+  0 n 1 - { i | rx i 12 + @ replyFrame i :@ } for
+  replyFrame n netReply :size
+  size ! { | 0 n 1 - { i | 0 replyFrame i :@ } for 1 tx 9 :@ done<- } if
+  size n < { | size n 1 - { i | 0 replyFrame i :@ } for } if
+  replyFrame 12 net16 2048 = { | echoCount 0 @ 1 + echoCount 0 :@ } if
+  size tx 8 :@
+} ::ipRecord
+&ipRecord consoleFlags 0 :@

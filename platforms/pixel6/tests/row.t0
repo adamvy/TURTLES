@@ -1,0 +1,4 @@
+0 1 vector :row 24556 1 vector :dest
+row bootAsset & row len 24556 = & row dest packRow 21383 = &
+&packRow compile drop &packRow compiled? &
+24556 1 vector :second row second packRow 21383 = &

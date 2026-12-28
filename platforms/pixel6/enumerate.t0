@@ -1,0 +1,77 @@
+// In-house testing only. PID 1209:0001 is not unique and must not be distributed, sold or manufactured.
+4617 1 " T01" 50 usbDevice :gadget
+0 1 vector :setupPacket
+0 1 vector :response
+{ :done status let 0 :i 16 :limit 500 :delay |
+  rxState 11 @ 6 = rxState 12 @ 2 > & { | 310 :limit 10000 :delay } if
+  rxState 11 @ 6 = rxState 12 @ 2 <= & { | 36 :limit 6000 :delay } if
+  { | i limit < } {
+    | takeEvents ! rxState 2 @ 1 != | { | 0 done<- } if
+    status { | rxState 9 @ status = } { | rxState 4 @ } ifelse { | 1 done<- } if
+    i 36 > { | 60000 :delay } if delay settle ! { | 0 done<- } if i++
+  } while 0
+} ::phaseDone
+{ :stop ep kind bytes let 0 :r |
+  rxState 0 @ { | 0 stop<- } if
+  ep rxState 8 :@ 0 rxState 4 :@
+  kind 2 = { | setupPacket address } { | response address } ifelse eventPage 512 :@
+  0 eventPage 513 :@ bytes eventPage 514 :@ fence
+  kind 16 * 3075 + eventPage 515 :@ fence
+  ep 6 0 pageBase 2048 + epCommand :r
+  r 0 < { | 0 stop<- } if r 1 + rxState 0 :@
+  1
+} ::postPhase
+{ :stop ep kind bytes |
+  ep kind bytes postPhase ! { | 0 stop<- } if
+  0 phaseDone ! { | 0 stop<- } if
+  fence eventPage 515 @ 2 mod ! eventPage 514 @ 16777216 mod 0 = eventPage 514 @ 268435456 / ! & &
+} ::phase
+{ :stop let 0 :size 0 :cfg |
+  1 rxState 11 :@
+  setupPacket 8 response gadget .setup :size
+  size 0 < size 64 > | { | 0 stop<- } if
+  2 rxState 11 :@
+  setupPacket 1 @ 5 = {
+    | 1536 csr 1024 / 1024 * setupPacket 2 @ 8 * + :cfg
+    cfg 1536 writeCSR 1536 csr cfg != { | 0 stop<- } if
+  } if
+  setupPacket 1 @ 9 = setupPacket 2 @ 1 = & {
+    | enableBulk ! { | 0 stop<- } if
+  } if
+  size {
+    | 1 5 size phase ! { | 0 stop<- } if
+    3 rxState 11 :@
+    1 phaseDone ! { | 0 stop<- } if
+    4 rxState 11 :@ 0 4 0 phase
+  } {
+    | 2 phaseDone ! { | 0 stop<- } if
+    5 rxState 11 :@ 1 3 0 phase
+  } ifelse ! { | 0 stop<- } if
+  1 gadget .statusDone
+  rxState 12 @ 1 + rxState 12 :@ 1
+} ::answerControl
+// Service bounded read-only control requests after configuration.
+{ :stop let rxState 11 @ :stage rxState 12 @ :count |
+  fence eventPage 515 @ 2 mod eventPage 514 @ | { | 0 stop<- } if
+  setupPacket 0 @ 128 < rxState 15 @ 20 >= | { | 0 stop<- } if
+  answerControl ! { | 0 stop<- } if
+  stage rxState 11 :@ count rxState 12 :@ rxState 15 @ 1 + rxState 15 :@
+  0 rxState 9 :@ 0 2 8 postPhase
+} ::readControl
+{ :stop let 0 :speed |
+  pageBase 2112 + 8 1 setupPacket view ! { | 0 stop<- } if
+  pageBase 2176 + 64 1 response view ! { | 0 stop<- } if
+  5 rxState 15 :@ 1548 csr 8 mod :speed speed 1 > { | 0 stop<- } if
+  6 rxState 15 :@ speed { | 64 } { | 512 } ifelse gadget .resetBus
+  pageBase 2304 + speed { | 64 } { | 512 } ifelse 1 incoming view ! { | 0 stop<- } if
+  pageBase 2816 + 64 1 outgoing view ! { | 0 stop<- } if
+  1 rxState 10 :@
+  { | rxState 12 @ 36 < } {
+    | answerControl ! { | 0 stop<- } if
+    gadget .configured { | 0 rxState 9 :@ 0 2 8 postPhase ! { | 0 stop<- } if gadget &readControl serveBulk stop<- } if
+    rxState 12 @ 1 = rxState 7 @ & gadget .deviceAddress ! & rxState 16 :@
+    6 rxState 11 :@ 0 rxState 9 :@
+    0 2 8 phase ! { | 0 stop<- } if
+  } while 0
+} :handleSetup
+1 rxState 13 :@

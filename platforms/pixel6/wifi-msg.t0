@@ -1,0 +1,26 @@
+// API 7 control submit, 10 little-endian words per slot. No doorbell or DMA.
+// State = producer, consumer, next epoch mod 253, phase before reservation.
+{ :stop slots state kind id addr bytes txn let slots len 10 / :count state 0 @ :wr
+  state 1 @ :rd state 2 @ :epoch state 3 @ :phase wr 10 * :pos |
+  slots elementBytes 4 != slots len 10 mod | count 2 < | count 65535 > |
+  state len 4 != | state elementBytes 4 != | wr count >= | rd count >= |
+  epoch 253 >= | phase 0 != phase 128 != & | wr 1 + count mod rd = | { | 0 stop<- } if
+  addr 0 <= addr 8 mod | bytes 4 < | bytes 65535 > | addr 68719476736 bytes - > |
+  { | 0 stop<- } if
+  kind 11 = kind 13 = | { | id 0 <= id 65534 >= | txn | } {
+    | kind 9 != id 65534 != | txn 0 < | txn 65535 > | bytes 4 != |
+  } ifelse { | 0 stop<- } if
+  wr ! { | 128 phase - :phase } if
+  0 9 { i | 0 slots pos i + :@ } for
+  epoch 256 * phase + 65536 * kind + slots pos :@ id slots pos 1 + :@
+  kind 11 = kind 13 = | { | bytes slots pos 2 + :@ pos 4 + :pos } {
+    | 1 slots pos 2 + :@ txn 262144 + slots pos 3 + :@ 4 slots pos 4 + :@ pos 6 + :pos
+  } ifelse
+  addr 4294967296 mod slots pos :@ addr 4294967296 / slots pos 1 + :@
+  phase state 3 :@ epoch 1 + 253 mod state 2 :@ wr 1 + count mod state 0 :@ 1
+} ::versionSlot
+// Only after a transport has validated completion ownership and synchronization.
+{ msg id txn |
+  msg elementBytes 4 = msg len 6 = & msg 0 @ 65536 mod 12 = & msg 1 @ id = &
+  msg 2 @ 65536 mod 0 = & msg 3 @ txn 65536 * 4 + = & msg 4 @ 1 = &
+} ::versionReply

@@ -1,0 +1,9 @@
+0 4 vector :roleMock 340918400 1 4 roleMock view &
+0 4 vector :eqMock 343935120 1 4 eqMock view &
+1 bank 0 :@ 0 bank 2 :@ 0 bank 3 :@ 1 pwrMock 0 :@
+1 calInfo 2 :@ 66 sr 0 :@
+poweredCal 17 = & calInfo 3 @ 2 = & eqMock 0 @ 0 = & sr 0 @ 66 = &
+1 bank 0 :@ 0 bank 2 :@ 0 bank 3 :@ 128 pm 902 :@
+poweredCal 17 = & calInfo 3 @ 5 = & sr 0 @ 74 = &
+roleMock 0 @ 4 = & eqMock 0 @ 73728 = & bank wl heldLow &
+0 eqMock 0 :@ 1 bank 1 :@ pm sr bank wl prepareRoot ! & eqMock 0 @ 0 = &

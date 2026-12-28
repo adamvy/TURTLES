@@ -1,0 +1,40 @@
+// One PSK/CCMP BSS. The caller verified the selected BSSID, matching
+// ANonce, strictly newer replay counter and absence of a prior install.
+{ :bad p rsn result let 0 :i 0 :found 0 :seen 0 :size 0 :id 0 :kind 0 :end |
+  rsn 1 @ 2 + :size size 22 != size 28 != & rsn len size < | { | 0 bad<- } if
+  { | i p len < } {
+    | p i @ :kind
+    kind 221 = p i 1 + @ ! & {
+      | i 1 + p len 1 - { j | p j @ { | 0 bad<- } if } for p len :i
+    } {
+      | p len i 2 fits ! { | 0 bad<- } if i 2 + p i 1 + @ + :end
+      end p len > { | 0 bad<- } if
+      kind 48 = {
+        | seen end i - size != | { | 0 bad<- } if
+        0 size 1 - { j | p i j + @ rsn j @ != { | 0 bad<- } if } for 1 :seen
+      } if
+      kind 221 = end i - 6 >= & {
+        | p i 2 + be32 :id
+        id 256 / 4012 = {
+          | id 1027073 != found | end i - 24 != | { | 0 bad<- } if
+          p i 6 + @ :id id 8 >= p i 7 + @ | id 4 mod 1 < | id 4 mod 2 > | { | 0 bad<- } if
+          i 6 + :found
+        } if
+      } if
+      end :i
+    } ifelse
+  } while
+  seen ! found ! | { | 0 bad<- } if
+  p found @ 4 mod result 36 :@
+  0 15 { j | p found 2 + j + @ result j 37 + :@ } for 1
+} ::groupElement
+{ :bad keys m3 rsn result let 0 1 vector :kek 0 1 vector :wrapped m3 len 113 - :n 0 :ok |
+  n 24 < n 136 > | n 8 mod | result len 64 != | result elementBytes 1 != |
+  m3 21 net16 16 != | m3 85 net16 | m3 87 be32 | m3 91 be32 | { | 0 bad<- } if
+  keys m3 1 keyMic ! { | 0 bad<- } if
+  keys 16 16 kek sliceBytes ! m3 113 n wrapped sliceBytes ! | { | 0 bad<- } if
+  n 8 - 1 vector :plain
+  kek wrapped plain unwrapKey { | plain rsn result groupElement :ok } if
+  0 plain len 1 - { j | 0 plain j :@ } for
+  ok { | 0 15 { j | keys j 32 + @ result j 20 + :@ } for } if ok
+} ::verifyGroup

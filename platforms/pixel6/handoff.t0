@@ -1,0 +1,282 @@
+// Stock Oriole scanout. Only the prior active plane is eligible.
+4206886912 :scan
+10368000 :scanBytes
+470482944 :rdma
+472907776 :decon
+{ a end b top | a top < b end < & } ::overlaps
+// Candidate only. No access before all reservations and the full tree pass.
+imageBase 16 + fetch64 :imageBytes
+{ dst | imageBase 12587008 + imageBytes 12587008 - 1 dst view } ::bootAsset
+imageBase 16777216 + :pageBase
+pageBase 4096 + :pageEnd
+3 8 vector :pageState
+{ a end |
+  a end pageBase pageEnd overlaps { | 1 pageState 0 :@ } if
+  a end imageBase imageBase imageBytes + overlaps
+  a end scan scan scanBytes + overlaps |
+} ::conflict
+{ b i | b i @ 256 * b i 1 + @ + 256 * b i 2 + @ + 256 * b i 3 + @ + } ::cellBE
+{ b i | b i cellBE 4294967296 * b i 4 + cellBE + } ::wideBE
+{ b i stop let i :j |
+  { | j stop < j i - 255 < & b j @ 0 != & } { | j++ } while
+  j stop < b j @ 0 = & { | j i - } { | -1 } ifelse
+} ::zlen
+{ n | n 3 + 4 / 4 * } ::aligned
+{ :done b let b 16 be32 :i b 8 be32 :stop 0 :a 0 :n |
+  { | i 16 + stop <= } {
+    | b i wideBE :a b i 8 + wideBE :n
+    a 0 = n 0 = & { | 1 done<- } if
+    a 0 < n 0 <= | a n + a <= | a a n + conflict | { | 0 done<- } if
+    i 16 + :i
+  } while 0
+} ::reservesOK
+{ :quit let 0 1 vector :head 0 1 vector :b bootTree :a 0 :n |
+  imageBytes 12587008 < imageBytes 16777216 > | { | 0 quit<- } if
+  imageBase 2147483648 < imageBase 2097152 mod 0 != |
+  imageBase imageBytes + 4294967296 > | imageBase scan scanBytes + < imageBase imageBytes + scan > & |
+  a 2147483648 < | a 4294967256 > | a 8 mod 0 != | a a 40 + conflict | { | 0 quit<- } if
+  a 40 1 head view ! { | 0 quit<- } if
+  head 4 be32 :n
+  n 40 < n 2097152 > | a n + 4294967296 > | a a n + conflict | { | 0 quit<- } if
+  a n 1 b view ! { | 0 quit<- } if
+  b validHeader ! { | 0 quit<- } if
+  b reservesOK { | b } { | 0 } ifelse
+} ::bootBlob
+
+// Process just the properties of one node at a time, before any children.
+// Slots are offsets of property payloads. Their lengths precede them by 8.
+{ key | key switch$
+  'compatible 1 'reg 2 'device_type 3 'status 4 '#address-cells 5
+  '#size-cells 6 'ranges 7 'linux,initrd-start 8 'linux,initrd-end 9
+  'width 10 'height 11 'stride 12 'format 13
+  'phandle 14 'cmu_id 15 'samsung,pmu-syscon 16 'power-domains 17
+  'pmu_offset 18 'pmu_mask 19 'phys 20 'dr_mode 21
+  'dma-ranges 22 'iommus 23 'iommu-map 24 'dma-coherent 25 'dma-noncoherent 26
+  's2mpus 27 'linux,sysdev_is_parent 28 'direct-usb-access 29
+  'linux,usable-memory-range 30 'linux,usable-memory 31 'linux,elfcorehdr 32
+  'linux,uefi-system-table 33 'linux,ima-kexec-buffer 34
+  'ch-num 35 'ip-ver 36 'num-lanes 37 'max-link-speed 38 'reg-names 39
+  'samsung,syscon-phandle 40 'pmu-offset 41 'use-phy-isol-en 42
+  'pcie-clk-num 43 'phy-clk-num 44 'phy-names 45 's2mpu 46 'use-sysmmu 47
+  'use-secure-atu 48 'use-cache-coherency 49 'pcie,wlan-gpio 50
+  'vreg1-supply 51 'vreg2-supply 52 'cal_id 53 'need_smc 54 'sids 55
+  'vid 56 'wl_reg_on 57 'clocks 58 'clock-names 59
+  'gpios 60 'gpio-controller 61 '#gpio-cells 62 'resets 63 'reset-names 64 'pinctrl-names 65
+  'index 66 'timeout-sec 67 'secure-status 68 'use_multistage_wdt 69 'secure 70 'reserved 71
+  'pinctrl-0 72 'samsung,pins 73 'samsung,pin-function 74 'samsung,pin-pud 75 'samsung,pin-drv 76 'method 77 'sku 78 'stage 79 'major 80 'minor 81 0
+end } ::field
+// Keep bounded offsets only. Never use a PCI address from the tree for access.
+4 8 vector :boardInfo
+12 8 vector :wifiNodes
+1 8 vector :osTimer
+{ b pos | pos { | b pos 8 - cellBE } { | -1 } ifelse } ::sizeAt
+{ b pos | b pos sizeAt 4 = { | b pos cellBE } { | -1 } ifelse } ::numAt
+{ b pos | b pos sizeAt 8 = { | b pos wideBE } { | b pos numAt } ifelse } ::addrAt
+{ b pos s |
+  b pos sizeAt s len 1 + = {
+    | b pos s len bytes$ s =$ b pos s len + @ 0 = &
+  } { | 0 } ifelse
+} ::textAt
+{ flags slot | flags slot @ { | 0 } { | 1 flags slot :@ 1 } ifelse } ::once
+// Pinned June Oriole topology. All addresses used by the reader are fixed.
+// Slots 0..5 identify nodes. Slots 6..12 hold the links to be reconciled.
+13 8 vector :pathUSB
+8 1 vector :busProps
+{ b r a n | b r sizeAt 12 = b r wideBE a = & b r 8 + cellBE n = & } ::regionUSB
+{ b q |
+  b q sizeAt 16 = b q 4 + cellBE 0 = & b q 12 + cellBE 1 = &
+  b q cellBE b q 8 + cellBE = & { | b q cellBE } { | 0 } ifelse
+} ::portsUSB
+{ :leave b d section name p live let p 1 @ :c p 2 @ :r 0 :id |
+  d 2 = { | name switch$
+    'system-controller@17460000 1 'pd-hsi0@17462080 2 'phy@11100000 3 'usb@11110000 4 0
+  end } { | d 3 = section 3 = & name " dwc3" =$ & 5 * } ifelse :id
+  id ! { | 1 leave<- } if
+  live ! pathUSB id once ! | { | 0 leave<- } if
+  id 4 < { | b p 14 @ numAt pathUSB id 5 + :@ } if
+  id switch
+    1 { | b r 390463488 65536 regionUSB b c sizeAt 25 = & b c 17 bytes$ " samsung,gs101-pmu" =$ & }
+    2 { | b r 390471808 32 regionUSB b c " samsung,exynos-pd" textAt & b p 15 @ numAt 285212672 = & }
+    3 { | b p 16 @ numAt pathUSB 9 :@ b p 17 @ numAt pathUSB 10 :@
+      b c " samsung,exynos-usbdrd-phy" textAt b r sizeAt 48 = & b r wideBE 286261248 = &
+      b r 8 + cellBE 512 = & b p 18 @ numAt 16048 = & b p 19 @ numAt 0 = & }
+    4 { | b p 17 @ numAt pathUSB 11 :@ b p 20 @ portsUSB pathUSB 12 :@
+      b c " samsung,exynos9-dwusb" textAt b r 286326784 65536 regionUSB &
+      b p 5 @ numAt 2 = & b p 6 @ numAt 1 = & b p 7 @ sizeAt 0 = & }
+    5 { | b c " synopsys,dwc3" textAt b r 286326784 65536 regionUSB &
+      b p 21 @ " peripheral" textAt & b p 20 @ portsUSB pathUSB 12 @ = & }
+  end ()
+} ::nodeUSB
+{ |
+  pathUSB 1 @ pathUSB 2 @ & pathUSB 3 @ & pathUSB 4 @ & pathUSB 5 @ &
+  pathUSB 6 @ 0 > & pathUSB 7 @ 0 > & pathUSB 8 @ 0 > &
+  pathUSB 6 @ pathUSB 9 @ = & pathUSB 7 @ pathUSB 10 @ = &
+  pathUSB 7 @ pathUSB 11 @ = & pathUSB 8 @ pathUSB 12 @ = &
+} ::treeUSB
+{ :leave b d section name p flags let
+  p 1 @ :c p 2 @ :r p 4 @ :s s ! :live flags 0 @ :sc
+  0 :mem 0 :plane 0 :display 0 :fb 0 :i 0 :a 0 :n 0 :step 0 :end |
+  s { | b s " okay" textAt b s " ok" textAt | :live } if
+  p 30 @ p 31 @ | p 32 @ | p 33 @ | p 34 @ | { | 1 pageState 0 :@ } if
+  d 3 = section 2 = & {
+    | name " plat" =$ { | 0 2 { j | b p 79 j + @ numAt 1 + boardInfo j :@ } for } if
+    name " config" =$ {
+      | b p 78 @ " G9S9B" textAt b p 78 @ " GB7N6" textAt 2 * +
+      b p 78 @ " GR1YH" textAt 3 * + boardInfo 3 :@
+    } if
+  } if
+  d 2 = name " psci" =$ & {
+    | wifiNodes 11 @ { | 0 leave<- } if
+    live b c " arm,psci-1.0" textAt & b p 77 @ " smc" textAt & 1 + wifiNodes 11 :@
+    1 leave<-
+  } if
+  d 2 = name " clock-controller@1e080000" =$ & {
+    | wifiNodes 8 @ { | 0 leave<- } if p wifiNodes 8 :@
+  } if
+  section 9 = {
+    | d 2 != live ! | osTimer 0 @ | { | 0 leave<- } if
+    p osTimer 0 :@ 1 leave<-
+  } if
+  section 4 >= {
+    | d 2 = { | section 4 - section 7 >= + :i } {
+      | d 3 != { | 1 leave<- } if
+      section switch
+        4 { | name " wlan" =$ { | 3 } { | 0 } ifelse }
+        7 { | name switch$ 'gph2 6 'pcie1_clkreq 9 'pcie1_perst 10 0 end }
+        8 { | name " gpp14" =$ { | 7 } { | 0 } ifelse }
+        { | 0 }
+      end () :i i ! { | 1 leave<- } if
+    } ifelse
+    wifiNodes i @ { | 0 leave<- } if p wifiNodes i :@ 1 leave<-
+  } if
+  d 1 = section 3 = d 2 = d 3 = name " dwc3" =$ & | & | {
+    | 22 28 { i | p i @ { | 1 busProps i 22 - :@ } if } for
+    d 3 = b p 29 @ sizeAt 0 = & { | 1 busProps 7 :@ } if
+  } if
+  d 2 = section 3 = | { | b d section name p live nodeUSB ! { | 0 leave<- } if } if
+  d 1 = {
+    | b p 6 @ numAt :sc
+    sc 1 = sc 2 = | b p 5 @ numAt 2 = & b c sizeAt 33 = & {
+      | sc flags 0 :@
+      b c 19 bytes$ " google,GS101 Oriole" =$ b c 19 + @ 0 = &
+      b c 20 + 12 bytes$ " google,GS101" =$ & b c 32 + @ 0 = & leave<-
+    } if 0 leave<-
+  } if
+  d 2 = {
+    | section 1 = {
+      | live flags 1 once & b p 5 @ numAt 2 = & b p 6 @ numAt sc = &
+      b p 7 @ sizeAt 0 = & leave<-
+    } if
+    section 2 = {
+      | flags 2 once ! { | 0 leave<- } if
+      p 8 @ p 9 @ | {
+        | b p 8 @ addrAt :a b p 9 @ addrAt :end
+        a 0 > end a > & a end conflict ! & leave<-
+      } if 1 leave<-
+    } if
+    b p 3 @ " memory" textAt :mem
+    b c " samsung,exynos-dpp" textAt :plane
+    b c " samsung,exynos-decon" textAt :display
+  } if
+  b c " simple-framebuffer" textAt :fb
+  section 2 = name len 11 >= & {
+    | name " framebuffer" $indexOf 0 = fb ! & { | 0 leave<- } if
+  } if
+  section 1 = {
+    | b p 7 @ sizeAt 0 > p 5 @ 0 != b p 5 @ numAt 2 != & |
+    p 6 @ 0 != b p 6 @ numAt sc != & | { | 0 leave<- } if
+  } if
+  mem plane | display | fb | section 1 = r 0 != & | ! { | 1 leave<- } if
+  sc 2 + 4 * :step
+  b r sizeAt :n
+  n 0 <= n step mod 0 != | { | 0 leave<- } if
+  r n + :end r :i
+  { | i end < } {
+    | b i wideBE :a
+    sc 1 = { | b i 8 + cellBE } { | b i 8 + wideBE } ifelse :n
+    a 0 < n 0 <= | a n + a <= | { | 0 leave<- } if
+    mem live & a pageBase <= & a n + pageEnd >= & { | pageState 1 once ! { | 1 pageState 0 :@ } if } if
+    mem live & a imageBase <= & a bootTree <= & a scan <= &
+    a n + imageBase imageBytes + >= & a n + bootTree b len + >= &
+    a n + scan scanBytes + >= & { | flags 3 once ! { | 0 leave<- } if } if
+    plane i r = & a rdma = & { | live n 4096 = & flags 4 once & ! { | 0 leave<- } if } if
+    display i r = & a decon = & { | live n 24576 = & flags 5 once & ! { | 0 leave<- } if } if
+    fb {
+      | live flags 6 once & a scan = & n scanBytes = & b p 10 @ numAt 1080 = &
+      b p 11 @ numAt 2400 = & b p 12 @ numAt 4320 = & b p 13 @ " a8r8g8b8" textAt & !
+      { | 0 leave<- } if
+    } if
+    section 1 = {
+      | a a n + conflict {
+        | live a scan = & n scanBytes = & name " framebuffer" $indexOf 0 = & flags 7 once & !
+        { | 0 leave<- } if
+      } if
+      a 4169138176 = live & name " abl" $indexOf 0 = &
+      n 16777216 = n 33554432 = | & { | flags 8 once ! { | 0 leave<- } if } if
+    } if
+    i step + :i
+  } while 1
+} ::visit
+
+{ :stop b let b 8 cellBE :i i b 36 cellBE + :top b 12 cellBE :names b 32 cellBE :limit
+  0 :d 0 :section 0 :pending 0 :root 0 :name 0 :n 0 :k 0 :key 0 :token
+  9 8 vector :flags 0 :p limit 1 vector :keys |
+  { | i 4 + top <= } {
+    | b i @ 256 * b i 1 + @ + 256 * b i 2 + @ + 256 * b i 3 + @ + :token i 4 + :i
+    pending token 1 = token 2 = | & {
+      | p { | b d section name p flags visit ! { | 0 stop<- } if } if
+      0 :pending
+    } if
+    token switch
+      1 {
+        | d 24 >= d 0 = root & | { | 0 stop<- } if
+        b i top zlen :n
+        n 0 < d 0 = n 0 != & | d 0 > n 0 = & | { | 0 stop<- } if
+        d++ 1 :root 1 :pending 0 :p
+        d 2 <= section | {
+          | b i n bytes$ :name
+          d 2 = { | name switch$ 'reserved-memory 1 'chosen 2 'usb@11110000 3
+            'pcie@14520000 4 'pd-hsi2@17462080 5 's2mpu@14480000 6
+            'pinctrl@14440000 7 'pinctrl@10840000 8 'watchdog_cl0@10060000 9 0 end :section } if
+          section 2 = d 3 = & { | 82 } { | section 4 = section 7 = | name " psci" =$ | { | 78 } { | section 9 = { | 72 } { | section 4 >= { | 66 } { | 35 } ifelse } ifelse } ifelse } ifelse 8 vector :p
+        } if
+        i n + 1 + aligned :i
+      }
+      2 {
+        | d 0 = { | 0 stop<- } if
+        d-- d 1 = { | 0 :section } if
+      }
+      3 {
+        | pending ! i 8 + top > | { | 0 stop<- } if
+        b i @ 256 * b i 1 + @ + 256 * b i 2 + @ + 256 * b i 3 + @ + :n i 4 + :i
+        b i @ 256 * b i 1 + @ + 256 * b i 2 + @ + 256 * b i 3 + @ + :k i 4 + :i
+        k limit >= i n + top > | { | 0 stop<- } if
+        p {
+          | keys k @ :key
+          key 0 = {
+            | b names k + names limit + zlen :key
+            key 1 < { | 0 stop<- } if
+            b names k + key bytes$ field 1 + :key key keys k :@
+          } if
+          key 1 > {
+            | key-- key p len < { | p key @ { | 0 stop<- } if i p key :@ } if
+          } if
+        } if
+        i n + aligned :i
+      }
+      4 { | }
+      9 {
+        | i top = d 0 = & flags 0 @ 0 > & flags 1 @ & flags 2 @ &
+        flags 3 @ & flags 4 @ & flags 5 @ & flags 8 @ & stop<-
+      }
+      { | 0 stop<- }
+    end ()
+  } while 0
+} ::walk
+{ :bad let bootBlob :b |
+  b ! { | 0 bad<- } if
+  b walk ! { | 0 bad<- } if
+  pageState 1 @ pageState 0 @ ! & pageEnd 4294967296 <= &
+  pageBase pageEnd scan scan scanBytes + overlaps ! &
+  { | pageBase pageState 2 :@ } if 1
+} ::handoff

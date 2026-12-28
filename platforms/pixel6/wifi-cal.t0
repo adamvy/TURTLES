@@ -1,0 +1,84 @@
+// Fixed channel-1 data only. 4096 delays, 4097..4100 replace bit fields.
+{ :stop phy pcs resets seq let 0 :i 0 :k 0 :v 0 :r 0 :bank 0 :m 0 :width 0 :scale |
+  phy 4688 has32 pcs 368 has32 & resets 8 has32 & ! { | 0 stop<- } if
+  { | i seq len < } {
+    | seq i @ :k seq i 1 + @ :v i 2 + :i
+    k 4096 = {
+      | tickRate v * 999999 + 1000000 / waitTicks ! { | 0 stop<- } if
+    } {
+      | k 4096 > {
+        | k 4097 - :m m 3 > { | 0 stop<- } if
+        [ 256 2050 2050 372 ] m @ :k
+        [ 128 128 16 8 ] m @ :scale [ 2 2 4 4 ] m @ :width
+        k 2048 < { | phy } { | pcs } ifelse k 2048 mod 4 * reg32 :r
+        r 4294967295 = { | 0 stop<- } if
+        r r scale / width mod scale * - v + :v
+      } if
+      k 2048 < { | phy :bank } {
+        | k 3072 < { | pcs :bank k 2048 - :k } { | resets :bank k 3072 - :k } ifelse
+      } ifelse
+      k bank len >= { | 0 stop<- } if
+      v bank k :@ fence
+    } ifelse
+  } while 1
+} ::calRun
+// The non-overlapping word at ELBI + 0x3a4 is sampled only after all locks.
+4 8 vector :calInfo
+// Google rc_establish_link up to but excluding endpoint reset release.
+{ :stop phy soft reset wlan let 0 4 vector :role 0 4 vector :eq 0 :v 0 :oc |
+  reset wlan heldReset ! phy 3608 has32 ! | soft 0 has32 ! | { | 0 stop<- } if
+  340918400 1 4 role view 343935120 1 4 eq view & ! { | 0 stop<- } if
+  soft 0 reg32 :v v 4294967295 = v 2 / 2 mod ! | { | 0 stop<- } if
+  v 2 - soft 0 :@ fence
+  tickRate 999 + 1000 / waitTicks :ok
+  v soft 0 :@ fence
+  ok ! { | 0 stop<- } if
+  2 calInfo 3 :@
+  phy 3608 reg32 :oc
+  oc 4294967295 = oc 128 / 2 mod ! | reset wlan heldReset ! | { | 0 stop<- } if
+  3 calInfo 3 :@
+  4 role 0 :@ fence
+  soft 0 reg32 :v v 4294967295 = v 2 / 2 mod ! | { | 0 stop<- } if
+  v 8 / 2 mod ! { | v 8 + :v } if
+  v soft 0 :@ fence
+  tickRate 99999 + 100000 / waitTicks ! { | 0 stop<- } if
+  v 8 - soft 0 :@ fence
+  tickRate 999 + 1000 / waitTicks :ok
+  v soft 0 :@ fence
+  ok ! soft 0 reg32 v != | reset wlan heldReset ! | { | 0 stop<- } if
+  4 calInfo 3 :@
+  73728 eq 0 :@ fence
+  reset wlan heldReset
+} ::prepareRoot
+{ :stop phy pcs resets reset wlan soft let 0 :mask 0 :v |
+  reset 12 has32 wlan 4 has32 & soft 0 has32 & ! { | 0 stop<- } if
+  reset wlan padFields 0 != { | 0 stop<- } if
+  phy pcs resets calDown calRun ! { | 0 stop<- } if
+  reset wlan activateHost 9011 != { | 0 stop<- } if
+  phy pcs resets calClear calRun ! { | 0 stop<- } if
+  reset wlan heldReset ! phy 1024 reg32 4294967295 = | { | 0 stop<- } if
+  phy pcs resets calConfig calRun ! { | 0 stop<- } if
+  phy 1024 reg32 :v
+  v 4294967295 != v 128 / 2 mod 1 = & {
+    | phy reset wlan heldLocks :mask
+    mask 7 = {
+      | soft 0 reg32 :v
+      v 4294967295 = { | -1 :mask } { | v 2 / 2 mod 1 + calInfo 0 :@ } ifelse
+      calInfo 2 @ calInfo 0 @ 2 = & {
+        | 1 calInfo 3 :@
+        phy soft reset wlan prepareRoot { | 5 calInfo 3 :@ linkInfo 0 @ { | reset wlan trainHost drop } if } if
+      } if
+    } if
+  } { | -1 :mask } ifelse
+  reset wlan heldReset ! { | 0 stop<- } if
+  phy pcs resets calDown calRun ! { | 0 stop<- } if
+  phy 1024 reg32 128 / 2 mod mask 0 < | { | 0 stop<- } if
+  mask 10 +
+} ::calibrate
+{ :stop phy let 0 4 vector :pcs 0 4 vector :resets 0 4 vector :reset
+  0 4 vector :wlan 0 4 vector :soft arenaLeft :before |
+  341049344 93 4 pcs view 340923392 3 4 resets view & 340919204 1 4 soft view &
+  340000768 4 4 reset view & 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  phy pcs resets reset wlan soft calibrate :result
+  before arenaLeft - calInfo 1 :@ result
+} ::hostCal

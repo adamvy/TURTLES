@@ -1,0 +1,55 @@
+// EP1 OUT and IN use physical endpoints 2 and 3. Dedicated TRB at +2240.
+// One bounded attachment per boot. Never reuse after an error.
+0 1 vector :incoming
+0 1 vector :outgoing
+{ :stop let incoming len 8 * 4 + :params |
+  0 131081 0 0 epCommand 0 < { | 0 stop<- } if
+  2 1 params 67109632 epCommand 0 < { | 0 stop<- } if
+  2 2 1 0 epCommand 0 < { | 0 stop<- } if
+  7 1568 writeCSR 1568 csr 7 != { | 0 stop<- } if
+  3 1 params 131072 + 100664064 epCommand 0 < { | 0 stop<- } if
+  3 2 1 0 epCommand 0 < { | 0 stop<- } if
+  15 1568 writeCSR 1568 csr 15 =
+} ::enableBulk
+{ :stop ep buf control let 0 :r 0 :i 96 :limit |
+  bulkState 1 @ { | 0 stop<- } if
+  ep 2 = { | 1 } { | 5 } ifelse rxState 11 :@
+  ep bulkState 0 :@ 0 bulkState 2 :@
+  buf address eventPage 560 :@ 0 eventPage 561 :@ buf len eventPage 562 :@
+  fence 2067 eventPage 563 :@ fence
+  ep 6 0 pageBase 2240 + epCommand :r
+  r 0 < { | 0 stop<- } if r 1 + bulkState 1 :@
+  1 bulkLog 0 :@ r 0 > bulkLog 1 :@
+  rxState 11 @ 1 + rxState 11 :@
+  ep 2 = consoleFlags 0 @ 0 != & { | 420 :limit } if
+  { | i limit < } {
+    | takeEvents ! { | 1 bulkLog 6 :@ 0 stop<- } if
+    consoleFlags 1 @ {
+      | ticks consoleFlags 3 @ >= arenaLeft 175000 < | { | 0 stop<- } if
+      consoleFlags 1 @ () ! { | 0 stop<- } if
+    } if
+    rxState 4 @ { | control () ! { | 0 stop<- } if } if
+    bulkState 2 @ {
+      | rxState 11 @ 1 + rxState 11 :@ fence eventPage 563 @ 2 mod ! eventPage 562 @ 268435456 / ! &
+      eventPage 562 @ 16777216 mod buf len 64 - = & stop<-
+    } if
+    rxState 12 @ 5 mod ! consoleFlags 0 @ 0 != | ep 2 = & { | 60000 } { | 10000 } ifelse settle ! { | 0 stop<- } if i++
+  } while 1 bulkLog 7 :@ 0
+} ::bulkRecord
+{ :stop device control let 0 :tx |
+  0 rxState 12 :@
+  consoleFlags 0 @ {
+    | timerGuard consoleFlags 1 :@ consoleFlags 1 @ ! { | 0 stop<- } if
+    ticks tickRate 60 * + consoleFlags 3 :@
+  } if
+  0 consoleFlags 0 @ { | 19 } { | 6 } ifelse { i |
+    i 5 = consoleFlags 0 @ ! & { | idleWindow ! { | 0 stop<- } if } if
+    2 incoming control bulkRecord ! { | 0 stop<- } if
+    4 rxState 11 :@ incoming 64 device .outDone :tx tx ! { | 0 stop<- } if
+    tx outgoing copyRecord
+    3 outgoing control bulkRecord ! { | 0 stop<- } if
+    64 device .inDone i 1 + rxState 12 :@
+    consoleFlags 2 @ { | 8 rxState 11 :@ 60000 settle stop<- } if
+  } for
+  8 rxState 11 :@ 60000 settle
+} ::serveBulk

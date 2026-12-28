@@ -1,0 +1,30 @@
+// Isolated CPU RAM, no physical mapping. Entry board image never contains this.
+!
+{ expected code let 64 1 vector :rx 64 1 vector :tx |
+  " .pads" rx putText rx tx 5 wifiLine
+  tx 9 @ code = tx 12 tx 8 @ bytes$ expected nl +$ prompt +$ =$ &
+} ::checkPads
+" WiFi prerequisite missing" 2 checkPads &
+0 4 vector :cm 339746816 26 4 cm view &
+0 7 { i | 2097152 cm [ 1 19 20 21 22 24 25 9 ] i @ :@ } for
+0 4 vector :pc 276832276 1 4 pc view & 2097152 pc 0 :@
+0 4 vector :bank 340000768 4 4 bank view &
+0 4 vector :wl 277086656 2 4 wl view &
+33 bank 0 :@ 48 bank 2 :@ 51 bank 3 :@ 256 wl 0 :@
+2 signals 23 :@
+" 9011" 0 checkPads &
+1 bank 1 :@ " WiFi prerequisite missing" 2 checkPads &
+0 bank 1 :@ 1 bank 0 :@ 0 bank 2 :@ 0 bank 3 :@
+{ expected code let 64 1 vector :rx 64 1 vector :tx |
+  " .active" rx putText rx tx 7 wifiLine
+  tx 9 @ code = tx 12 tx 8 @ bytes$ expected nl +$ prompt +$ =$ &
+} ::checkActive
+" WiFi prerequisite missing" 2 checkActive &
+0 4 vector :fixture 0 4 vector :topFixture 0 4 vector :routeFixture
+390478864 1 4 fixture view & 1036 fixture 0 :@
+0 4 vector :optionFixture 339740672 1 4 optionFixture view & 268435456 optionFixture 0 :@
+503849152 3 4 topFixture view & 2097152 topFixture 0 :@ 2097152 topFixture 2 :@
+339740160 9 4 routeFixture view & 16 routeFixture 0 :@ 16 routeFixture 8 :@
+" 9011" 0 checkActive &
+" WiFi prerequisite missing" 2 checkActive &
+" 9011" 0 checkPads &

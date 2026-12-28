@@ -1,0 +1,41 @@
+{ from into let from len 1 - :end 1 :ok |
+  0 end { i | from i @ into i :@ } for fence
+  0 end { i | ok from i @ into i @ = & :ok } for fence ok
+} ::verifyAll
+&verifyAll compileTree &verifyAll compiled? &
+&verifyAll 25 measureCopy & &verifyAll 27 measureCopy & &verifyAll 29 measureCopy &
+&verifyAll machineCode len 4 * timing 31 :@
+// Fallback must retain ordinary array growth, bounds and capture behavior.
+{ idx | sourceWords idx @ } ::indexRead
+{ idx | 4294967298 destWords idx :@ } ::indexWrite
+&indexRead compile drop &indexWrite compile drop
+-1 indexRead 0 = & 512 indexRead 0 = & 0 indexRead 4294967295 = &
+512 indexWrite destWords len 512 = & 0 indexWrite destWords 0 @ 2 = &
+{ b | 259 b 2 :@ b 2 @ } ::roundTrip
+&roundTrip compile drop
+3 1 vector roundTrip 3 = & 3 2 vector roundTrip 259 = & 3 8 vector roundTrip 259 = &
+[ ] :growing growing roundTrip 259 = & growing len 3 = &
+{ n | { | n } } ::capture
+&capture compileTree 41 capture :firstCapture 43 capture :secondCapture
+firstCapture () 41 = & secondCapture () 43 = &
+{ :leave n | 0 n { i | i 3 = { | i leave<- } if } for -1 } ::quitEarly
+&quitEarly compileTree 2 quitEarly -1 = & 4 quitEarly 3 = &
+16 8 vector :counts 345123567 counts 0 :@
+{ n slot let n 4 vector :a n 4 vector :b 0 :before |
+  arenaLeft :before a b verifyAll before arenaLeft - counts slot :@
+} ::costAt
+0 1 costAt & 1 2 costAt & 256 3 costAt & 1024 4 costAt &
+{ fn let fn ops :body 0 :i 5 :slot |
+  { | i body len < } {
+    | body i @ { | { | } } handler = {
+      | fn firstOp i 8 * + 8 + machineCode len 4 * counts slot :@ slot++
+    } if i 2 + :i
+  } while
+} ::childSizes
+&verifyAll childSizes
+&for machineCode len 4 * counts 7 :@
+&checkedCopy compile drop &checkedCopy machineCode len 4 * counts 8 :@
+{ fn x | x fn () } ::dynamicApply
+&dynamicApply compileTree &twice 8 dynamicApply 16 = &
+{ n | n 1 > { | n 1 - recurTest } { | n } ifelse } ::recurTest
+&recurTest compileTree 6 recurTest 1 = &

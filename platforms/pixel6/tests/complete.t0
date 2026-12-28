@@ -1,0 +1,33 @@
+1024 4 vector :completion 6 4 vector :shortMsg 10 4 vector :longMsg
+16777226 completion 0 :@
+65534 completion 1 :@
+0 completion 2 :@
+1 completion 3 :@
+0 completion 4 :@
+16842741 completion 5 :@
+completion 0 1 1 shortMsg wlSnapshot &
+shortMsg 2 wlComplete ! &
+2164326389 shortMsg 5 :@ shortMsg 1 wlComplete ! &
+4227858444 completion 378 :@
+65534 completion 379 :@
+0 completion 380 :@
+1 completion 381 :@
+0 completion 382 :@
+4227923955 completion 383 :@
+completion 63 0 252 shortMsg wlSnapshot &
+shortMsg 0 wlComplete ! &
+2080440307 shortMsg 5 :@ shortMsg 252 wlComplete ! &
+18 completion 0 :@
+65534 completion 1 :@
+0 completion 2 :@
+1 completion 3 :@
+0 completion 4 :@
+0 completion 5 :@
+19088743 completion 6 :@
+38177486 completion 7 :@
+57266229 completion 8 :@
+843889 completion 9 :@
+completion 0 1 0 longMsg wlSnapshot &
+longMsg 1 wlComplete ! &
+2148327537 longMsg 9 :@ longMsg 0 wlComplete ! &
+completion 0 0 0 longMsg wlSnapshot ! & completion 0 64 0 longMsg wlSnapshot ! &

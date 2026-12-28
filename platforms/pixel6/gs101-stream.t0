@@ -1,0 +1,56 @@
+// GS101 v1, only the four nonsecure SSMT entries from HSI2's sids.
+// Require the same cold, unused unit and deny table through the transition.
+{ :stop r s bank base let 4224 bank 2 * + :slot |
+  bank 2 < bank 3 > | base 16 / 4096 mod | base 1073741824 / bank != |
+  r 20476 has32 ! | s 4628 has32 ! | { | 0 stop<- } if
+  r 96 reg32 65536 / 4352 != r 0 reg32 2 mod | r 8192 reg32 |
+  r slot 4 * reg32 base 16 / != | r slot 1 + 4 * reg32 1 != | { | 1 stop<- } if
+  0 1 { i |
+    s 4112 i 4 * + reg32 1 > s 4624 i 4 * + reg32 1 > | { | 2 stop<- } if
+  } for
+  0 1 { i |
+    1 s 1028 i + :@ 1 s 1156 i + :@
+  } for fence
+  0 1 { i |
+    s 4112 i 4 * + reg32 1 != s 4624 i 4 * + reg32 1 != | { | 3 stop<- } if
+  } for
+  // Cold OS handoff. No other active tables or existing permissions.
+  // Compare attributes only, never read another table base or touch client memory.
+  0 7 { vid |
+    0 63 { i |
+      i 4 < i 34 >= | {
+        | r 16388 vid 512 * + i 8 * + reg32 vid 1 = i bank = & != { | 4 stop<- } if
+      } if
+    } for
+  } for
+  // Google v1 page walks with all permission checks. No IRQ handler in T0.
+  r 4 reg32 15 > r 0 reg32 2 mod | r 8192 reg32 | { | 5 stop<- } if
+  0 r 1 :@ 0 r 4 :@ 0 r 5 :@ 0 r 6 :@ fence
+  r 4 reg32 r 16 reg32 | r 20 reg32 | r 24 reg32 | r 0 reg32 2 mod | r 8192 reg32 |
+  { | 6 stop<- } if
+  // Enable checking and return an error on a violation. No client has any access.
+  5 r 0 :@ fence 1 r 1024 :@ fence
+  r 0 reg32 5 != r 8192 reg32 | { | 8 stop<- } if 7
+} ::routePair
+2 8 vector :routes
+{ :stop b let 0 4 vector :r 0 4 vector :s |
+  routes 0 @ wlTried 0 @ | b checkDeny 34 != | arenaLeft 600000 < | { | 0 stop<- } if
+  0 4 vector :rst 0 4 vector :wlan
+  340000768 2 4 rst view 277086656 2 4 wlan view & ! { | 0 stop<- } if
+  rst wlan heldLow ! { | 0 stop<- } if
+  1 routes 0 :@
+  340262912 5120 4 r view 340721664 1158 4 s view & ! { | 0 stop<- } if
+  r s imageBase 1073741824 / bindState 4 @ routePair routes 1 :@ routes 1 @
+} ::routeWifi
+// Verify retained binding and routing in L0 before any host-memory exchange.
+{ :bad r s let 4224 imageBase 1073741824 / 2 * + :slot |
+  r 17404 has32 ! s 4628 has32 ! | bindState 0 @ 7 != | routes 1 @ 7 != |
+  r 0 reg32 5 != | r 4 reg32 | r 8192 reg32 | r slot 4 * reg32 bindState 4 @ 16 / != |
+  r slot 1 + 4 * reg32 1 != | { | 0 bad<- } if
+  s 4112 reg32 1 = s 4116 reg32 1 = & s 4624 reg32 1 = & s 4628 reg32 1 = &
+} ::intact
+{ :stop let 0 4 vector :r 0 4 vector :s |
+  routes 1 @ 7 != { | 0 stop<- } if
+  340262912 5120 4 r view 340721664 1158 4 s view & ! { | 0 stop<- } if
+  r s intact
+} ::livePair

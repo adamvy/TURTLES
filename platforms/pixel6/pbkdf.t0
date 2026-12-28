@@ -1,0 +1,44 @@
+// WPA2 PBKDF2-HMAC-SHA1. Reuse one padded 20-byte block and the two pad states.
+// The first U uses the ordinary HMAC path. All subsequent HMACs have fixed size.
+{ v | 0 v len 1 - { i | 0 v i :@ } for } ::wipeBytes
+{ :bad pass mask dst let 64 1 vector :pad |
+  0 63 { i | pass i @ mask bitXor pad i :@ } for
+  1732584193 dst 0 :@ 4023233417 dst 1 :@ 2562383102 dst 2 :@ 271733878 dst 3 :@ 3285377520 dst 4 :@
+  pad dst trySHABlock pad wipeBytes
+} ::padState
+{ :bad pass ssid pmk let 5 4 vector :inner 5 4 vector :outer 5 4 vector :s 5 4 vector :acc
+  64 1 vector :block 20 1 vector :u ssid len 4 + 1 vector :salt 0 :x 1 :ok |
+  pass len 8 < pass len 63 > | ssid len 1 < | ssid len 32 > | pmk len 32 != |
+  pass elementBytes 1 != | ssid elementBytes 1 != | pmk elementBytes 1 != | { | 0 bad<- } if
+  pass 54 inner padState pass 92 outer padState & ! { | inner wipeBytes outer wipeBytes 0 bad<- } if
+  128 block 20 :@ 672 block 62 netPut
+  0 ssid len 1 - { i | ssid i @ salt i :@ } for
+  0 1 { part |
+    part 1 + salt ssid len 3 + :@ pass salt u hmacSha1 ok & :ok
+    0 4 { i | u i 4 * be32 s i :@ s i @ acc i :@ } for
+    2 4096 { round |
+    s 0 @ :x x 16777216 / block 0 :@ x 65536 / block 1 :@ x 256 / block 2 :@ x block 3 :@ inner 0 @ s 0 :@
+    s 1 @ :x x 16777216 / block 4 :@ x 65536 / block 5 :@ x 256 / block 6 :@ x block 7 :@ inner 1 @ s 1 :@
+    s 2 @ :x x 16777216 / block 8 :@ x 65536 / block 9 :@ x 256 / block 10 :@ x block 11 :@ inner 2 @ s 2 :@
+    s 3 @ :x x 16777216 / block 12 :@ x 65536 / block 13 :@ x 256 / block 14 :@ x block 15 :@ inner 3 @ s 3 :@
+    s 4 @ :x x 16777216 / block 16 :@ x 65536 / block 17 :@ x 256 / block 18 :@ x block 19 :@ inner 4 @ s 4 :@
+    block s trySHABlock ok & :ok
+    s 0 @ :x x 16777216 / block 0 :@ x 65536 / block 1 :@ x 256 / block 2 :@ x block 3 :@ outer 0 @ s 0 :@
+    s 1 @ :x x 16777216 / block 4 :@ x 65536 / block 5 :@ x 256 / block 6 :@ x block 7 :@ outer 1 @ s 1 :@
+    s 2 @ :x x 16777216 / block 8 :@ x 65536 / block 9 :@ x 256 / block 10 :@ x block 11 :@ outer 2 @ s 2 :@
+    s 3 @ :x x 16777216 / block 12 :@ x 65536 / block 13 :@ x 256 / block 14 :@ x block 15 :@ outer 3 @ s 3 :@
+    s 4 @ :x x 16777216 / block 16 :@ x 65536 / block 17 :@ x 256 / block 18 :@ x block 19 :@ outer 4 @ s 4 :@
+    block s trySHABlock ok & :ok
+    acc 0 @ s 0 @ bitXor acc 0 :@
+    acc 1 @ s 1 @ bitXor acc 1 :@
+    acc 2 @ s 2 @ bitXor acc 2 :@
+    acc 3 @ s 3 @ bitXor acc 3 :@
+    acc 4 @ s 4 @ bitXor acc 4 :@
+    } for
+    0 part { | 2 } { | 4 } ifelse { i |
+      acc i @ :x x 65536 / pmk part 20 * i 4 * + netPut x 65536 mod pmk part 20 * i 4 * + 2 + netPut
+    } for
+  } for
+  0 :x inner wipeBytes outer wipeBytes s wipeBytes block wipeBytes u wipeBytes acc wipeBytes salt wipeBytes
+  ok ! { | pmk wipeBytes } if ok
+} ::stationPMK

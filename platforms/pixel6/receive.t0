@@ -1,0 +1,112 @@
+// One connection. DWC3 global window starts at core + 0xc100.
+// Page layout: 512 byte event ring, TRB at 2048, SETUP at 2112.
+// No object becomes software-owned again until completion or a clean halt.
+0 4 vector :udc
+17 4 vector :rxState
+8 1 vector :bulkLog
+3 4 vector :bulkState
+{ offset | udc offset reg32 } ::csr
+{ value offset | fence value udc offset 4 / :@ fence } ::writeCSR
+{ | 24 csr 16 / 4 mod 0 = } ::busOK
+{ :done ep cmd p0 p1 let 1792 ep 16 * + :off 0 :v 0 :i |
+  ep 0 < ep 3 > | { | -1 done<- } if
+  off 12 + csr 1024 / 2 mod { | -1 done<- } if
+  p0 off 8 + writeCSR p1 off 4 + writeCSR 0 off writeCSR
+  cmd 1024 + off 12 + writeCSR
+  { | i 8 < } { | off 12 + csr :v
+    v 1024 / 2 mod ! {
+      | v 4096 / 16 mod busOK ! | { | -1 done<- } if
+      v 65536 / 128 mod done<-
+    } if i++
+  } while -1
+} ::epCommand
+{ ep |
+  ep 1 512 ep 33554432 * 1280 + epCommand 0 >=
+} ::controlEP
+{ :stop let eventPage address :a 1536 csr :cfg 0 :r |
+  780 csr cfg 4294967295 = | { | 0 stop<- } if
+  2147483648 776 writeCSR
+  776 csr 2147483648 != { | 0 stop<- } if
+  a 768 writeCSR 0 772 writeCSR
+  2147484160 776 writeCSR
+  768 csr a != 772 csr 0 != | 776 csr 2147484160 != | { | 0 stop<- } if
+  cfg 1024 / 1024 * 1536 writeCSR
+  1536 csr 1024 mod 0 != { | 1 stop<- } if
+  0 9 0 0 epCommand 0 < { | 1 stop<- } if
+  0 2 1 0 epCommand 0 < { | 1 stop<- } if
+  1 2 1 0 epCommand 0 < { | 1 stop<- } if
+  0 controlEP ! { | 2 stop<- } if
+  1 controlEP ! { | 2 stop<- } if
+  3 1568 writeCSR
+  1568 csr 3 != { | 3 stop<- } if
+  a 2112 + eventPage 512 :@ 0 eventPage 513 :@ 8 eventPage 514 :@
+  fence 3107 eventPage 515 :@ fence
+  0 6 0 a 2048 + epCommand :r
+  // Linux ep0.c permits resource zero on EP0 OUT. Store index plus one.
+  r 0 < { | 3 stop<- } if
+  r 1 + rxState 0 :@
+  7 1544 writeCSR
+  1540 csr 15728640 != busOK ! | 1544 csr 7 != | { | 3 stop<- } if
+  2163212288 1540 writeCSR 4
+} ::startSetup
+// A Linux hub may reset once after the first descriptor. EP0 SETUP stays owned.
+// Accept only complete 32-bit events, never use device data as an address.
+{ :bad let 780 csr :n 0 :v rxState 1 @ :pos |
+  n 512 > n 4 mod | busOK ! | { | 0 bad<- } if
+  n 0 = { | 1 bad<- } if
+  n 64 > { | 0 bad<- } if
+  fence
+  0 n 4 / 1 - { i |
+    eventPage pos @ :v pos 1 + 128 mod :pos
+    bulkState 0 @ 2 >= {
+      | v 2 mod { | 1 bulkLog 2 :@ } {
+        | v 64 mod 4 < { | 1 bulkLog 3 :@ } { | 1 bulkLog 4 :@ } ifelse
+        v 1024 mod 64 / 2 = { | 1 bulkLog 5 :@ } if
+      } ifelse
+    } if
+    v 65536 mod 257 = {
+      | rxState 4 @ rxState 10 @ | {
+        | rxState 16 @ rxState 11 @ 6 = & rxState 4 @ ! & rxState 8 @ ! &
+          rxState 0 @ 0 > & bulkState 0 @ ! & { | 0 rxState 16 :@ } { | 1 rxState 5 :@ } ifelse
+      } if
+      0 rxState 3 :@ 1 rxState 2 :@ rxState 14 @ 1 + rxState 14 :@
+    } if
+    v 65536 mod 513 = { | 1 rxState 3 :@ } if
+    v 1024 mod 64 rxState 8 @ 2 * + = {
+      | 1 rxState 4 :@ 0 rxState 0 :@
+      v 4096 / 2 mod { | 1 rxState 5 :@ } if
+    } if
+    bulkState 1 @ 0 > v 1024 mod 64 bulkState 0 @ 2 * + = & {
+      | 1 bulkState 2 :@ 0 bulkState 1 :@
+      v 4096 / 2 mod { | 1 rxState 5 :@ } if
+    } if
+    v 16384 mod 8384 = { | 1 rxState 9 :@ } if
+    v 16384 mod 8386 = { | 2 rxState 9 :@ } if
+    v 65536 mod 2817 = { | 1 rxState 5 :@ } if
+  } for
+  pos rxState 1 :@ n 780 writeCSR rxState 5 @ !
+} ::takeEvents
+{ :done let 0 :i |
+  { | i 180 < } {
+    | rxState 3 @ { | 2000 } { | 10000 } ifelse settle ! { | 0 done<- } if
+    takeEvents ! { | 0 done<- } if
+    rxState 4 @ { | 1 done<- } if i++
+  } while 1
+} ::receiveSetup
+{ :stop let rxState 0 @ :r 0 :i |
+  busOK ! { | 0 stop<- } if
+  bulkState 1 @ { | bulkState 0 @ bulkState 1 @ 1 - 65536 * 2056 + 0 0 epCommand 0 < { | 0 stop<- } if } if
+  r 0 > rxState 4 @ ! & {
+    | rxState 8 @ r 1 - 65536 * 2056 + 0 0 epCommand 0 < { | 0 stop<- } if
+  } if
+  0 1544 writeCSR 15728640 1540 writeCSR
+  { | i 16 < } {
+    | takeEvents ! { | 0 stop<- } if
+    1548 csr 4194304 / 4 mod 3 = 780 csr 0 = & {
+      | 0 1568 writeCSR 2147483648 776 writeCSR
+      0 768 writeCSR 0 772 writeCSR
+      udc peripheralHalted 776 csr 2147483648 = & 780 csr 0 = & stop<-
+    } if
+    1000 settle ! { | 0 stop<- } if i++
+  } while 0
+} ::stopSetup

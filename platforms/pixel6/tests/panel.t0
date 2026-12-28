@@ -1,0 +1,5 @@
+// Run only in CPU harness, with the test bus and screen backed by local RAM.
+2 signals 23 :@
+0 4 vector :scratch 339740672 1 4 scratch view & 2415919104 scratch 0 :@
+0 4 vector :scratch 339746816 23 4 scratch view & 2097152 scratch 18 :@
+0 8 vector :frame scan 1296000 8 frame view &

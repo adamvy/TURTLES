@@ -1,0 +1,11 @@
+// Supply a bounded rectangle in an already validated eight-byte surface.
+// The terminal path cannot allocate or return to T0.
+{ :bad surface stride x y w h vm sync abort let 0 8 vector :slot 7 8 vector :d |
+  surface elementBytes 8 != stride 1 < | stride surface len > | { | 0 bad<- } if
+  x 0 < y 0 < | w 1 < | h 1 < | x stride w - > | y surface len stride / h - > |
+  { | 0 bad<- } if
+  imageBase 4104 + 1 8 slot view ! { | 0 bad<- } if
+  surface address y stride * x + 8 * + d 0 :@ stride 8 * d 1 :@
+  w d 2 :@ h d 3 :@ vm d 4 :@ sync d 5 :@ abort d 6 :@
+  fence d address slot 0 :@ fence 1
+} ::armTerminal

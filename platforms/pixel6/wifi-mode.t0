@@ -1,0 +1,36 @@
+// June CMU_HSI2 PCIe 003 and 004. Report settings separately from idle status.
+16 1 vector :modes
+{ v shift i | v shift / 2 mod 1 + modes i :@ } ::modeBit
+{ :stop gates opt let [ 0 60 64 68 72 ] :off 0 :v |
+  0 4 { i | gates off i @ gateState :v v ! { | 0 stop<- } if v modes i :@ } for
+  gates 72 reg32 :v v 1048576 5 modeBit v 268435456 6 modeBit opt 2147483648 7 modeBit
+  gates 88 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 1048576 8 modeBit v 268435456 9 modeBit 1
+} ::modeFields
+{ :stop let 0 4 vector :gates 0 4 vector :option 0 :v |
+  0 15 { i | 0 modes i :@ } for
+  signals 39 @ 2 != 39 powerStage 2 != | { | 0 stop<- } if
+  339746816 23 4 gates view 339740672 1 4 option view & ! { | 0 stop<- } if
+  option 0 reg32 :v v 4294967295 = { | 0 stop<- } if
+  gates v modeFields ! { | 0 stop<- } if
+  modes 7 @ 2 = v 268435456 / 2 mod & {
+    | 0 1 { j |
+      modes j 3 * 5 + @ 1 = {
+        | 0 4 vector :state 339763272 j 16 * + 1 4 state view ! { | 0 stop<- } if
+        state 0 reg32 :v v 4294967295 = { | 0 stop<- } if
+        v 16 / 8 mod 3 != 1 + modes j 10 + :@
+      } if
+    } for
+  } if
+  39 powerStage 2 =
+} ::clockModes
+// CMU_TOP BUS and PCIE selectors, then raw divider fields, one nibble apiece.
+{ :stop let 0 :v 0 :n |
+  39 powerStage 2 != { | -1 stop<- } if
+  0 3 { i | 0 4 vector :port
+    503840768 [ 4256 4264 6296 6304 ] i @ + 1 4 port view ! { | -1 stop<- } if
+    port 0 reg32 :v v 65536 / 2 mod { | -1 stop<- } if
+    n 16 * v [ 8 2 16 8 ] i @ mod + :n
+  } for
+  39 powerStage 2 != { | -1 stop<- } if n
+} ::parentFields

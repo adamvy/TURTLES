@@ -1,0 +1,47 @@
+// API 7, one nonaggregated slot per direction, primary station, no metadata.
+// Caller supplies the negotiated ring format and a synchronized completion.
+{ :bad page id epoch phase bytes let 8 4 vector :slot 0 :addr |
+  bytes 1920 < bytes 4096 > | page .cpuPage ! | id 1 < | id 65534 >= | epoch 0 < | epoch 253 >= | phase 0 != phase 128 != & |
+  { | 0 bad<- } if
+  page .stagePage :addr addr ! { | page .cancelStage drop 0 bad<- } if
+  epoch 256 * phase + 65536 * 17 + slot 0 :@ id slot 1 :@
+  bytes 65536 * slot 2 :@ addr 4294967296 mod slot 6 :@ addr 4294967296 / slot 7 :@
+  fence page .publishPage { | slot } { | 0 } ifelse
+} ::postSizedRx
+{ page id epoch phase | page id epoch phase 2048 postSizedRx } ::postRx
+{ :bad page msg id fallback bytes let msg 3 @ 65536 / :n msg 4 @ 65536 mod :off 0 1 vector :frame |
+  msg elementBytes 4 != msg len 10 != | msg 0 @ 65536 mod 18 != | msg 1 @ id != |
+  // DHD selects RX storage by pktid. The live RX flow field was zero.
+  // Accept only success and flow 0/1. Raw 802.11 (flags bit 1) is out of scope.
+  msg 2 @ 65536 mod | msg 2 @ 65536 / 1 > | msg 3 @ 65536 mod | msg 4 @ 131072 / 2 mod |
+  { | 0 bad<- } if
+  off ! { | fallback :off } if
+  bytes 1920 < bytes 4096 > | bytes off n fits ! | n 14 < | n 1514 > | { | 0 bad<- } if
+  page .retirePage ! { | 0 bad<- } if
+  page .cpuPage address off + n 1 frame view { | frame } { | 0 } ifelse
+} ::takeSizedRx
+{ page msg id fallback | page msg id fallback 2048 takeSizedRx } ::takeRx
+// Split Ethernet header from payload. Only the payload page goes to the device.
+{ :bad page frame n id phase slot let 0 1 vector :payload 0 1 vector :hdr 0 :addr |
+  frame elementBytes 1 != n 15 < | n 1514 > | n frame len > | id 1 < | id 65534 >= |
+  phase 0 != phase 128 != & | slot elementBytes 4 != | slot len 12 != slot len 14 != & |
+  page .cpuPage ! | { | 0 bad<- } if
+  slot address slot address slot len 4 * + frame address frame address frame len + overlaps
+  slot address slot address slot len 4 * + page .cpuPage address page .cpuPage address 4096 + overlaps |
+  frame address frame address frame len + page .cpuPage address page .cpuPage address 4096 + overlaps |
+  { | 0 bad<- } if
+  page .cpuPage address n 14 - 1 payload view ! { | 0 bad<- } if
+  0 payload len 1 - { i | frame i 14 + @ payload i :@ } for
+  page .stagePage :addr addr ! { | page .cancelStage drop 0 bad<- } if
+  0 slot len 1 - { i | 0 slot i :@ } for
+  slot address 8 + 14 1 hdr view ! { | page .cancelStage drop 0 bad<- } if
+  0 13 { i | frame i @ hdr i :@ } for
+  phase 65536 * 15 + slot 0 :@ id slot 1 :@ slot 5 @ 16842752 + slot 5 :@
+  addr 4294967296 mod slot 8 :@ addr 4294967296 / slot 9 :@ n 14 - 65536 * slot 10 :@
+  fence page .publishPage
+} ::postTx
+{ page msg id flow |
+  msg elementBytes 4 = msg len 6 = & msg 0 @ 65536 mod 16 = & msg 1 @ id = &
+  flow 2 >= & flow 65536 < & msg 2 @ flow 65536 * = &
+  { | page .retirePage } { | 0 } ifelse
+} ::retireTx

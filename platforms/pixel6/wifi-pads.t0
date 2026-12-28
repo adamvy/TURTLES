@@ -1,0 +1,38 @@
+// Validate only the two HSI2 host pins in Oriole's five-entry active state.
+{ :bad b let wifiNodes 0 @ :r wifiNodes 9 @ :c wifiNodes 10 @ :p |
+  r ! c ! | p ! | { | 0 bad<- } if
+  r 72 @ :a b a sizeAt 20 != b r 65 @ " active" textAt ! | { | 0 bad<- } if
+  b c 14 @ numAt :x b p 14 @ numAt :y
+  x 0 > y 0 > & x y != & b a cellBE x = & b a 4 + cellBE y = &
+  b c enabledNode & b p enabledNode &
+  b c 73 @ " gph2-1" textAt & b p 73 @ " gph2-0" textAt &
+  b c 74 @ numAt 2 = & b p 74 @ numAt 1 = &
+  b c 75 @ numAt 3 = & b c 76 @ numAt 3 = & b p 76 @ numAt 3 = &
+} ::hostPinSpec
+// GPH2 bank type 6. Pack CLKREQ function/pull/drive and PERST drive.
+{ :stop bank wlan let 0 :mux 0 :pull 0 :drive |
+  bank 12 has32 wlan 4 has32 & ! { | -1 stop<- } if
+  bank wlan heldReset ! { | -1 stop<- } if
+  bank 0 reg32 :mux bank 8 reg32 :pull bank 12 reg32 :drive
+  mux 4294967295 = pull 4294967295 = | drive 4294967295 = | { | -1 stop<- } if
+  bank wlan heldReset ! { | -1 stop<- } if
+  mux 16 / 16 mod 16 * pull 16 / 16 mod + 256 * drive 256 mod +
+} ::padFields
+// Only from measured zero fields. Select CLKREQ, pull, CLKREQ drive, PERST drive.
+{ :stop bank wlan let [ 0 2 3 3 ] :ix [ 32 48 48 3 ] :add
+  [ 0 8192 8960 9008 ] :prior 0 :j 0 :next |
+  0 3 { i |
+    bank wlan padFields prior i @ != { | -1 stop<- } if
+    ix i @ :j bank j 4 * reg32 :next
+    next 4294967295 = bank wlan heldReset ! | { | -1 stop<- } if
+    next [ 16 16 16 1 ] i @ / 16 mod { | -1 stop<- } if
+    next add i @ + :next fence next bank j :@ fence
+    bank j 4 * reg32 next != { | -1 stop<- } if
+  } for
+  bank wlan padFields 9011 != { | -1 stop<- } if 9011
+} ::activateHost
+{ :stop b active let 0 4 vector :bank 0 4 vector :wlan |
+  b hostPinSpec ! b wifiPins ! | signals 23 @ 2 != | { | -1 stop<- } if
+  340000768 4 4 bank view 277086656 2 4 wlan view & ! { | -1 stop<- } if
+  active { | bank wlan activateHost } { | bank wlan padFields } ifelse
+} ::hostPads

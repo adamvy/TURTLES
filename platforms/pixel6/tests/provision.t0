@@ -1,0 +1,13 @@
+// Provision through the console callback. No real network or secrets.
+64 1 vector :joinRx 64 1 vector :joinTx
+64 1 vector :mockRx mockRx address 64 1 incoming view &
+sampleSSID joinRx 14 wlCopy joinRx 6 setName & joinRx wipeBytes
+{ part count | part joinRx 13 :@ joinRx mockRx 0 wlCopy joinRx joinTx count consoleFlags 0 @ ()
+  joinTx 9 @ ! 0 63 { i | joinRx i @ ! mockRx i @ ! & & } for } ::tryJoin
+3 34 tryJoin & joinState 0 @ ! &
+testSN joinRx 14 wlCopy 2 42 tryJoin & joinState 0 @ 1 = &
+samplePass joinRx 14 wlCopy 3 34 tryJoin & joinState 0 @ 2 = &
+8 joinRx 45 :@ 4 34 tryJoin & joinState 0 @ bootEL 2 = 3 * = &
+0 31 { j | sessionPMK j @ bootEL 2 = testPMK j @ * = & } for
+0 63 { j | passBuf j @ ! & } for forgetJoin
+0 31 { j | sessionPMK j @ ! sNonce j @ ! & & } for

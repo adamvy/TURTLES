@@ -1,0 +1,9 @@
+64 1 vector :testPacket m1Test testPacket keyChallenge ! &
+16 m1Test 22 :@ 67 m1Test 30 :@ 13 m1Test 62 :@
+m1Test testPacket keyChallenge & testPacket 12 @ 67 = & testPacket 44 @ 13 = &
+m1Test testPacket keyResponse ! &
+50 testPacket 3 :@ 11 testPacket 35 :@ 23 testPacket 51 :@
+m1Test testPacket keyResponse :testM2 testM2 len 135 = &
+association 0 @ testM2 135 localMac 0 keyFrame &
+testM2 30 @ 67 = & testM2 62 @ 11 = & testM2 110 @ 23 = & testM2 113 @ 48 = &
+testM2 17 @ 117 = & testM2 21 net16 ! & testM2 132 @ 2 = &

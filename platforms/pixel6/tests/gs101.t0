@@ -1,0 +1,33 @@
+// CPU-owned register images only. Historical ID and clocks, synthetic state.
+2080 4 vector :cm
+22 4 vector :ph
+393 4 vector :gg
+{ |
+  1 cm 1025 :@ 2097152 cm 2049 :@
+  2076 2078 { i | 2097152 cm i :@ } for
+  cm usbClocks
+  0 cm 2077 :@ cm usbClocks ! &
+  2080 1 vector usbClocks ! &
+  256 ph 1 :@ 15 ph 20 :@ 4097 ph 21 :@
+  0 ph 8 :@ ph enableUTMI ! & ph 20 @ 15 = &
+  12300 ph 8 :@ 63 ph 20 :@ ph enableUTMI &
+  ph 20 @ 48 = & ph 21 @ 4865 = & ph 8 @ 12300 = &
+  ph enableUTMI & ph 21 @ 4865 = &
+  15 ph 20 :@ -1 ph 1 :@ ph enableUTMI ! & ph 20 @ 15 = &
+  256 ph 1 :@ -1 ph 21 :@ ph enableUTMI ! & ph 20 @ 15 = &
+  21 4 vector enableUTMI ! &
+  858861872 gg 8 :@ 825765930 gg 40 :@ 1075855370 gg 16 :@
+  16983173 gg 17 :@ 272760966 gg 19 :@ 8192 gg 4 :@
+  12713984 gg 387 :@ 0 gg 385 :@ 0 gg 392 :@ 0 gg 6 :@
+  gg peripheralHalted &
+  4096 gg 4 :@ gg peripheralHalted ! & 8192 gg 4 :@
+  0 gg 387 :@ gg peripheralHalted ! & 12713984 gg 387 :@
+  1 gg 6 :@ gg peripheralHalted ! & 0 gg 6 :@
+  2147483648 gg 385 :@ gg peripheralHalted ! & 0 gg 385 :@
+  1 gg 392 :@ gg peripheralHalted ! &
+  392 4 vector peripheralHalted ! &
+} ::boardChecks
+boardChecks &
+&reg32 compile compiled? & &has32 compile compiled? &
+&usbClocks compile compiled? & &enableUTMI compile compiled? &
+&peripheralHalted compile compiled? & boardChecks &

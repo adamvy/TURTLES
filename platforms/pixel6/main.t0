@@ -1,0 +1,4 @@
+{ n | n 2 * } ::twice
+21 twice 42 = &
+&twice compile drop
+&twice compiled? & 21 twice 42 = &

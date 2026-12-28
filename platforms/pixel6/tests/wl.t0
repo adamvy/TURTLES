@@ -1,0 +1,6 @@
+1 bank 0 :@ 0 bank 1 :@ 256 wl 0 :@ 81 wl 1 :@
+1 bank 1 :@ bank wl wlInterval 0 = & wl 1 @ 81 = &
+0 bank 1 :@ 85 wl 1 :@ bank wl wlInterval 0 = & wl 1 @ 85 = &
+81 wl 1 :@ 1 4 vector wl wlInterval 0 = &
+bank wl wlInterval 200000 >= & wl 1 @ 81 = & bank wl heldLow &
+bank wl wlInterval 0 = &

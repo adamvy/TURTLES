@@ -1,0 +1,74 @@
+// Lab names cannot shadow runtime or hardware words. Cost bounds nested calls.
+18 8 vector :userNames 18 1 vector :userCost
+{ :bad rx start n let 0 :v |
+  n 4 < n 15 > | { | 0 bad<- } if
+  rx start 3 bytes$ " lab" =$ ! { | 0 bad<- } if
+  3 n 1 - { j |
+    rx start j + @ :v v 65 >= v 90 <= & v 97 >= v 122 <= & | ! { | 0 bad<- } if
+  } for 1
+} ::userName
+{ :bad rx a n |
+  rx a @ 45 = { | a++ n-- } if
+  n 1 < n 18 > | { | 0 bad<- } if
+  0 n 1 - { j | rx a j + @ 48 < rx a j + @ 57 > | { | 0 bad<- } if } for 1
+} ::integerToken
+{ :done rx tx n let 12 :i n 12 + :end depth :avail 0 :a 0 :s 0 :j 0 :k
+  0 :slot 0 :cost 0 :def 0 :last 0 :op 0 :name 0 :val |
+  n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  arenaLeft 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
+  12 end 1 - { j | rx j @ 32 < rx j @ 126 > | { | tx 2 " printable ASCII only" message done<- } if } for
+  rx 12 n bytes$ " .free" =$ { | tx 0 arenaLeft >$ message done<- } if
+  rx 12 @ 123 = {
+    | n 12 < rx 12 6 bytes$ " { x | " =$ ! | { | tx 2 " use { x | ... } ::labName" message done<- } if
+    18 :i 0 :avail 1 :def
+  } if
+  { | i end < } {
+    | i :a { | i end < rx i @ 32 != & } { | i++ } while
+    i a - :k k ! { | tx 2 " use single spaces" message done<- } if
+    rx a k bytes$ :s
+    s " }" =$ def & {
+      | avail 1 != end i - 7 < | { | tx 2 " expected one result and ::labName" message done<- } if
+      rx i 3 bytes$ "  ::" =$ ! { | tx 2 " expected ::labName" message done<- } if
+      i 3 + :j end :i cost++
+    } {
+      | s switch$ '+ 1 '- 1 '* 1 'print 2 'meter 3 0 end :op
+      op 1 = {
+        | avail 2 < { | tx 4 " error stack underflow" message done<- } if avail--
+      } {
+        | op {
+          | def i end != | avail 1 < | { | tx 4 " expected a result before output" message done<- } if
+        } {
+          | rx a @ 58 = def ! & {
+            | i end != avail 1 < | { | tx 2 " expected a value then :labName" message done<- } if
+            a 1 + :j 0 :cost
+          } {
+            | def s " x" =$ & rx a k integerToken | { | avail++ } {
+              | 0 :slot 0 :val
+              { | slot 18 < userNames slot @ 0 != & } {
+                | userNames slot @ s =$ { | slot 1 + :val } if slot++
+              } while
+              val ! { | tx 1 " error unknown word" message done<- } if
+              userCost val 1 - @ :val
+              val { | avail 1 < { | tx 4 " error stack underflow" message done<- } if cost val + :cost } { | avail++ } ifelse
+            } ifelse
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+    op 2 < { | i :last } if
+    cost 16 > avail 64 > | { | tx 5 " call or stack limit" message done<- } if i++
+  } while
+  def j ! & { | tx 2 " incomplete definition" message done<- } if
+  j {
+    | rx j end j - userName ! { | tx 2 " use lab plus letters" message done<- } if
+    userNames 0 indexOf :slot slot 0 < { | tx 5 " definition limit" message done<- } if
+    rx j end j - bytes$ :name
+  } if
+  last { | rx 12 last 12 - bytes$ eval } if
+  j { | name userNames slot :@ cost userCost slot :@ } if
+  op 2 = { | >$ nl +$ prompt +$ tx putText done<- } if
+  op 3 = { | :val val 0 < val 8 > | { | val tx 2 " meter expects 0..8" message done<- } if
+    idlePanel val 1700 bars } if
+  prompt tx putText
+} ::consoleLine
+&consoleLine consoleFlags 0 :@

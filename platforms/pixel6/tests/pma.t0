@@ -1,0 +1,13 @@
+1 4 vector :opt 257 4 vector :pmaFixture
+268435461 opt 0 :@
+opt pmaFixture { | 0 } pmaState 0 = & opt 0 @ 268435461 = &
+opt pmaFixture { | 1 } pmaState 3 = & opt 0 @ 268435461 = &
+128 pmaFixture 256 :@
+opt pmaFixture { | 1 } pmaState 4 = & opt 0 @ 268435461 = &
+4294967295 pmaFixture 256 :@
+opt pmaFixture { | 1 } pmaState 0 = & opt 0 @ 268435461 = &
+opt 256 4 vector { | 1 } pmaState 0 = &
+5 opt 0 :@ opt pmaFixture { | 1 } pmaState 0 = & opt 0 @ 5 = &
+0 4 vector :pwrMock 390479556 1 4 pwrMock view &
+1 pwrMock 0 :@ poweredPma 3 = & optionFixture 0 @ 268435456 = &
+0 pwrMock 0 :@ poweredPma 0 = & optionFixture 0 @ 268435456 = &

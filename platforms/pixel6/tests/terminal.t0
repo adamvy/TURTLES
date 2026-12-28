@@ -1,0 +1,7 @@
+12 8 vector :panel
+panel 4 3 1 2 2 11 22 33 armTerminal ! &
+panel 4 1 2 2 2 11 22 33 armTerminal ! &
+panel 4 1 1 2 2 11 22 33 armTerminal &
+0 8 vector :where
+imageBase 1024 + 1 8 where view &
+panel address where 0 :@

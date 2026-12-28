@@ -1,0 +1,43 @@
+// Tokens have no CPU address meaning. Separate storage simulates a noncoherent device.
+{ token direction wire log let 0 :active |
+  { m | m switch$
+    'mapPage { page dir self |
+      active page len 1024 != | page elementBytes 4 != | page address 4096 mod |
+      dir direction != | log 4 @ | { | 0 } {
+        | page :active page address log 0 :@ 1 log 1 :@ token
+      } ifelse
+    }
+    'syncDevice { page key dir self |
+      active page = key token = & dir direction = & log 5 @ ! & {
+        | 2 log 1 :@ dir { | page wire copyWords } { | 1 } ifelse
+      } { | 0 } ifelse
+    }
+    'syncCpu { page key dir self |
+      active page = key token = & dir direction = & log 6 @ ! & {
+        | 3 log 1 :@ dir { | 1 } { | wire page copyWords } ifelse
+      } { | 0 } ifelse
+    }
+    'unmapPage { page key dir self |
+      active page = key token = & dir direction = & log 7 @ ! & {
+        | 0 :active log 1 @ log 2 :@ 0 log 1 :@ log 3 @ 1 + log 3 :@ 1
+      } { | 0 } ifelse
+    }
+    { self | 0 }
+  end }
+} ::shadowMap
+1024 4 vector :up 1024 4 vector :down 8 8 vector :toLog 8 8 vector :fromLog
+8192 1 up toLog shadowMap :sender 4294971392 0 down fromLog shadowMap :receiver
+0 1 privatePage ! & sender 3 privatePage ! &
+sender 1 privatePage :p
+77 p .cpuPage 0 :@ up 0 @ 0 = & p .stagePage 8192 = & up 0 @ 77 = &
+p .cpuPage ! & p .stagePage ! & p .retirePage ! & p .publishPage &
+p .cancelStage ! & p .publishPage ! & p .retirePage & p .retirePage ! &
+toLog 2 @ 3 = & toLog 3 @ 1 = & p .cpuPage 0 @ 77 = &
+1 toLog 4 :@ p .stagePage ! & p .cpuPage 0 @ 77 = & 0 toLog 4 :@
+1 toLog 5 :@ p .stagePage ! & p .publishPage ! & p .cancelStage & 0 toLog 5 :@
+1 toLog 7 :@ p .stagePage 8192 = & p .cancelStage ! & p .cpuPage ! &
+0 toLog 7 :@ p .cancelStage &
+8193 1 up toLog shadowMap 1 privatePage :unaligned
+unaligned .stagePage ! & unaligned .cancelStage &
+68719476736 1 up toLog shadowMap 1 privatePage :tooHigh
+tooHigh .stagePage ! & tooHigh .cancelStage &

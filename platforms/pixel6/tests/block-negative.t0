@@ -1,0 +1,15 @@
+// Overlap, malformed MIC and wrong wrapped integrity value fail cleanly.
+0 1 vector :aliasBlock
+testSchedule 0 16 aliasBlock sliceBytes &
+aliasBlock testSchedule tryAESBlock ! &
+0 1 vector :aliasState
+testSchedule address 5 4 aliasState view &
+0 1 vector :aliasMsg
+testSchedule 0 64 aliasMsg sliceBytes &
+aliasMsg aliasState trySHABlock ! &
+testThree 95 @ 1 bitXor testThree 95 :@
+ptk testThree testRSN outKeys verifyGroup ! &
+16 1 vector :blankKey 24 1 vector :blankWrap 16 1 vector :blankResult
+55 blankResult 0 :@
+blankKey blankWrap blankResult unwrapKey ! &
+0 15 { i | blankResult i @ 0 = & } for

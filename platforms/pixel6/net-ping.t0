@@ -1,0 +1,41 @@
+// Single outstanding direct-peer ping. The caller owns timeout and cancellation.
+{ :bad target ident seq let 42 1 vector :req 42 1 vector :echoReq 0 :state 6 1 vector :mac |
+  target elementBytes 1 != target len 4 != | target 0 netPeer ! |
+  ident 0 < | ident 65535 > | seq 0 < | seq 65535 > | { | 0 bad<- } if
+  0 5 { i | 255 req i :@ netNode i @ req i 6 + :@ } for
+  2054 req 12 netPut 1 req 14 netPut 2048 req 16 netPut 1540 req 18 netPut 1 req 20 netPut
+  req 6 22 6 netCopy req 28 netSource 0 3 { i | target i @ req 38 i + :@ } for
+  { m | m switch$
+    'resolve { self | req }
+    'answered { self | state 2 = }
+    'nextEcho { self |
+      state 2 = {
+        | seq 1 + 65536 mod :seq seq echoReq 40 netPut
+        0 echoReq 36 netPut echoReq 34 8 netCheck echoReq 36 netPut
+        1 :state echoReq
+      } { | 0 } ifelse
+    }
+    'response { :dropFrame b self |
+      b elementBytes 1 != b len 42 < | b len 1514 > | b 0 netMine ! |
+      b 6 netMine | b 6 @ 2 mod | b 6 net16 b 8 net16 + b 10 net16 + 0 = | { | 0 dropFrame<- } if
+      state ! b 12 net16 2054 = & b 20 net16 2 = & {
+        | b 14 net16 1 != b 16 net16 2048 != | b 18 net16 1540 != | b 32 netMine ! |
+        b 38 netIP ! | b 28 be32 req 38 be32 != | { | 0 dropFrame<- } if
+        0 5 { i | b i 6 + @ b i 22 + @ != { | 0 dropFrame<- } if } for
+        0 5 { i | b i 6 + @ mac i :@ } for
+        b netLink 2048 b 12 netPut 17664 b 14 netPut 28 b 16 netPut 0 b 18 netPut
+        16384 b 20 netPut 16385 b 22 netPut 0 b 24 netPut b 26 netSource
+        req 38 net16 b 30 netPut req 40 net16 b 32 netPut b 14 20 netCheck b 24 netPut
+        2048 b 34 netPut 0 b 36 netPut ident b 38 netPut seq b 40 netPut
+        b 34 8 netCheck b 36 netPut 0 41 { i | b i @ echoReq i :@ } for 1 :state 42 dropFrame<-
+      } if
+      state 1 = b 12 net16 2048 = & b 34 net16 0 = & {
+        | b 14 @ 69 != b 16 net16 28 != | b 20 net16 16384 mod | b 20 net16 16384 > |
+        b 22 @ ! | b 23 @ 1 != | b 26 be32 req 38 be32 != | b 30 netIP ! |
+        b 38 net16 ident != | b 40 net16 seq != | b 14 20 netCheck | b 34 8 netCheck | { | 0 dropFrame<- } if
+        0 5 { i | b i 6 + @ mac i @ != { | 0 dropFrame<- } if } for 2 :state
+      } if 0
+    }
+    { self | 0 }
+  end }
+} ::netPing

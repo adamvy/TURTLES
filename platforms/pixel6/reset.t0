@@ -1,0 +1,46 @@
+// USB31 1.80a. One device-side reset in a stopped peripheral, no run or queue.
+{ us let tickRate :hz |
+  hz 1000000 >= hz 1000000000 <= & us 0 > & us 60000 <= &
+  { | hz us * 999999 + 1000000 / waitTicks } { | 0 } ifelse
+} ::settle
+// Exact known handoff values, except for the frame number. No pointer reads.
+{ g let g 1548 reg32 :s |
+  g 16 reg32 73732 = g 24 reg32 2122317824 = &
+  g 164 reg32 1734421034 = & s 131072 / 105 = & s 8 mod 4 = &
+  g 1568 reg32 3 = & g 1544 reg32 7 = &
+  g 256 reg32 2147483648 < & g 256 reg32 64 / 2 mod 0 = &
+  g 776 reg32 512 = & g 780 reg32 0 = & g 1540 reg32 15728640 = &
+} ::stoppedUSB
+{ :done g let 0 :i 0 :v |
+  { | i 100 < } { |
+    g 1540 reg32 :v
+    v 1073741824 < { | v 15728640 = done<- } if
+    v 1089470464 != { | 0 done<- } if
+    10 settle ! { | 0 done<- } if i++
+  } while 0
+} ::resetCleared
+{ :stop let 0 1 vector :g 0 :n |
+  haltChecks 0 @ ! { | 0 stop<- } if
+  0 5 { i | haltChecks i @ ! { | 0 stop<- } if } for
+  286376192 393 4 g view ! { | 0 stop<- } if
+  g stoppedUSB ! { | 1 stop<- } if
+  60000 settle ! { | 2 stop<- } if
+  usbStatus 7 != { | 3 stop<- } if
+  0 5 { i | haltChecks i @ ! { | 3 stop<- } if } for
+  g stoppedUSB ! { | 3 stop<- } if
+  fence 1089470464 g 385 :@ fence
+  g resetCleared ! { | 4 stop<- } if
+  60000 settle ! { | 5 stop<- } if
+  usbStatus :n n 7 < { | 6 stop<- } if
+  n 8 = { | 60000 settle ! { | 7 stop<- } if usbStatus 8 != { | 7 stop<- } if } if n
+} ::resetStopped
+{ :stop let 0 1 vector :banks 0 1 vector :trigger 0 1 vector :surface 0 :n |
+  rdma 277 4 banks view decon 48 + 1 4 trigger view & ! { | 0 stop<- } if
+  banks trigger ready 12385 != { | 0 stop<- } if
+  scan 1296000 8 surface view ! { | 0 stop<- } if
+  resetStopped :n
+  banks trigger ready 12385 != { | 0 stop<- } if
+  surface n 1460 bars
+  n 8 =
+} ::showReset
+{ | showReset } { | 0 } ifelse

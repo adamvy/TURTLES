@@ -1,0 +1,69 @@
+{ b i | b i @ b i 1 + @ 256 * + } ::wl16
+{ b i | b i wl16 b i 2 + wl16 65536 * + } ::wl32
+{ n b i | 0 3 { j | n 256 mod b i j + :@ n 256 / :n } for } ::wlPut
+{ a b off | 0 a len 1 - { i | a i @ b off i + :@ } for } ::wlCopy
+// Strict RSN subset, one CCMP pairwise suite, one requested AKM, optional BIP.
+{ :bad b i n mode let b i 18 + wl16 :caps |
+  n 20 != n 26 != & { | 0 bad<- } if
+  n 26 = { | b i 20 + wl16 b i 22 + be32 1027078 != | { | 0 bad<- } if } if
+  b i wl16 1 != b i 2 + be32 1027076 != | b i 6 + wl16 1 != |
+  b i 8 + be32 1027076 != | b i 12 + wl16 1 != | { | 0 bad<- } if
+  mode 2 = { | b i 14 + be32 1027074 = caps 64 / 2 mod ! & } {
+    | b i 14 + be32 1027080 = caps 128 / 2 mod 1 = &
+  } ifelse
+} ::wlRSN
+// wl_bss_info_v109. Offsets count from the current record, not the list.
+{ :bad b limit at let 0 :span 0 :ie 0 :bytes |
+  b elementBytes 1 != limit b len > | limit at 132 fits ! | { | 0 bad<- } if
+  b at 4 + wl32 :span b at wl32 109 != span 132 < | limit at span fits ! |
+  b at 18 + @ 32 > | { | 0 bad<- } if
+  b at 116 + wl16 :ie b at 120 + wl32 :bytes
+  bytes { | ie 132 < span ie bytes fits ! | { | 0 bad<- } if } if span
+} ::bssSpan
+28 1 vector :apRsn
+// Caller has checked bssSpan. Never export names or select an open network.
+{ :bad b at ssid mode peer let b at 116 + wl16 at + :i b at 120 + wl32 i + :end 0 :size 0 :found |
+  ssid elementBytes 1 != ssid len 1 < | ssid len 32 > | peer elementBytes 1 != | peer len 6 != |
+  mode 2 != mode 3 != & | b at 18 + @ ssid len != | b at 8 + @ 2 mod |
+  b at 16 + @ 2 mod ! | b at 16 + @ 16 / 2 mod ! | { | 0 bad<- } if
+  0 ssid len 1 - { j | b at 19 + j + @ ssid j @ != { | 0 bad<- } if } for
+  { | i end < } {
+    | end i 2 fits ! { | 0 bad<- } if b i 1 + @ :size
+    end i 2 + size fits ! { | 0 bad<- } if
+    b i @ 48 = { | found b i 2 + size mode wlRSN ! | { | 0 bad<- } if 1 :found 0 size 1 + { j | b i j + @ apRsn j :@ } for } if
+    i size + 2 + :i
+  } while
+  found { | 0 5 { j | b at 8 + j + @ peer j :@ } for } if found
+} ::bssMatch
+// The full returned size bounds the firmware header, then each record. Zero
+// means a malformed list. One denotes a valid empty result.
+{ :bad b let 12 :at 0 :used 0 :count 0 :span |
+  b elementBytes 1 != b len 12 < | b len 8192 > | { | 0 bad<- } if
+  b 0 wl32 :used b 8 wl32 :count
+  used 12 < used b len > | count used 12 - 132 / > | { | 0 bad<- } if
+  count {
+    | b 4 wl32 109 != { | 0 bad<- } if
+    1 count { idx | b used at bssSpan :span span ! { | 0 bad<- } if at span + :at } for
+  } if count 1 +
+} ::scanCount
+{ :done b ssid mode peer let b scanCount :valid 12 :at |
+  valid 2 < { | 0 done<- } if
+  1 valid 1 - { k |
+    b at ssid mode peer bssMatch { | at done<- } if
+    at b at 4 + wl32 + :at
+  } for 0
+} ::pickBss
+// Match a specific AP from a validated passive scan. Keep the name inside T0.
+// 0 absent, 1 unsupported security or hidden name, 2 WPA2-PSK with CCMP.
+{ :done b count peer wanted let 12 :at 0 :same 0 1 vector :name 6 1 vector :selected |
+  count 1 < peer len 6 != | peer elementBytes 1 != | { | 0 done<- } if
+  1 count { k |
+    1 :same 0 5 { i | peer i @ b at 8 + i + @ != { | 0 :same } if } for
+    same {
+      | b at 18 + @ :n n ! { | 1 done<- } if
+      b at 19 + n name sliceBytes ! { | 1 done<- } if
+      b at wanted { | wanted } { | name } ifelse 2 selected bssMatch 1 + done<-
+    } if at b at 4 + wl32 + :at
+  } for 0
+} ::targetMode
+{ b count peer | b count peer 0 targetMode } ::peerMode

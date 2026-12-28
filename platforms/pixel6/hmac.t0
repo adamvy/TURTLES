@@ -1,0 +1,46 @@
+// SHA-1 for the WPA2 HMAC profile, FIPS 180-4 section 6.1.
+// Scratch belongs to one invocation. The caller clears it after use.
+{ :bad input n digest let 80 4 vector :w 576 1 vector :p 5 4 vector :s
+  0 :a 0 :b 0 :c 0 :d 0 :e 0 :f 0 :t 0 :x 0 :off |
+  input elementBytes 1 != n 0 < | n 512 > | n input len > |
+  digest len 20 != | digest elementBytes 1 != | { | 0 bad<- } if
+  0 n 1 - { i | input i @ p i :@ } for 128 p n :@
+  n 9 + 63 + 64 / :blocks n 8 * p blocks 64 * 2 - netPut
+  1732584193 s 0 :@ 4023233417 s 1 :@ 2562383102 s 2 :@ 271733878 s 3 :@ 3285377520 s 4 :@
+  0 blocks 1 - { block |
+    block 64 * :off
+    0 1 vector :chunk p off 64 chunk sliceBytes { | chunk s trySHABlock } && ! { |
+    0 15 { j | p off j 4 * + be32 w j :@ } for
+    16 79 { j |
+      w j 3 - @ w j 8 - @ bitXor w j 14 - @ bitXor w j 16 - @ bitXor :x
+      x 2 * x 2147483648 / + w j :@
+    } for
+    s 0 @ :a s 1 @ :b s 2 @ :c s 3 @ :d s 4 @ :e
+    0 79 { j |
+      j 20 < { | b c d bitXor bitAnd d bitXor 1518500249 + :f } {
+        | j 40 < { | b c bitXor d bitXor 1859775393 + :f } {
+          | j 60 < { | b c bitAnd b c bitXor d bitAnd bitXor 2400959708 + :f } {
+            | b c bitXor d bitXor 3395469782 + :f
+          } ifelse
+        } ifelse
+      } ifelse
+      a 32 * a 134217728 / + f + e + w j @ + 4294967296 mod :t
+      d :e c :d b 4 mod 1073741824 * b 4 / + :c a :b t :a
+    } for
+    s 0 @ a + s 0 :@ s 1 @ b + s 1 :@ s 2 @ c + s 2 :@ s 3 @ d + s 3 :@ s 4 @ e + s 4 :@
+    } if
+  } for
+  0 4 { i | s i @ 65536 / digest i 4 * netPut s i @ 65536 mod digest i 4 * 2 + netPut 0 s i :@ } for
+  0 79 { i | 0 w i :@ } for 0 blocks 64 * 1 - { i | 0 p i :@ } for 1
+} ::sha1Digest
+// RFC 2104. WPA2 KCK, PTK seed and passphrase all fit the short-key form.
+{ :bad key data out let 512 1 vector :inner 84 1 vector :outer 20 1 vector :mid 0 :ok |
+  key len 1 < key len 64 > | key elementBytes 1 != | data len 448 > | data elementBytes 1 != |
+  out len 20 != | out elementBytes 1 != | { | 0 bad<- } if
+  0 63 { j | key j @ 54 bitXor inner j :@ key j @ 92 bitXor outer j :@ } for
+  0 data len 1 - { j | data j @ inner j 64 + :@ } for
+  inner data len 64 + mid sha1Digest {
+    | 0 19 { j | mid j @ outer j 64 + :@ 0 mid j :@ } for outer 84 out sha1Digest :ok
+  } if
+  0 83 { j | 0 outer j :@ } for 0 data len 63 + { j | 0 inner j :@ } for ok
+} ::hmacSha1

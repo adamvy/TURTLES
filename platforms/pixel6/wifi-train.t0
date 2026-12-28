@@ -1,0 +1,539 @@
+// ELBI view starts at APP_LTSSM_ENABLE. DBI writes target operational fields.
+{ v unit radix n | v v unit / radix mod unit * - unit n * + } ::fieldSet
+{ :stop e d let 0 :v 0 :w |
+  e 872 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 1 2 1 fieldSet 16 2 1 fieldSet e 218 :@ fence
+  2 e 211 :@ fence
+  e 852 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 4096 / 4096 * e 213 :@ fence
+  1 e 264 :@ fence 1 e 1033 :@ fence
+  e 1056 reg32 1 != e 4132 reg32 1 != | { | 0 stop<- } if
+  d 2060 reg32 :w w 4294967295 = { | 0 stop<- } if
+  w 131072 2 1 fieldSet d 515 :@ fence 1
+} ::portSetup
+{ :stop d let 0 :v 0 :w |
+  d 1808 reg32 :v d 2060 reg32 :w
+  v 4294967295 = w 4294967295 = | { | 0 stop<- } if
+  v 128 2 0 fieldSet 32 2 1 fieldSet 65536 64 1 fieldSet d 452 :@ fence
+  w 256 32 1 fieldSet :w w d 515 :@ fence
+  26 d 720 :@ fence
+  d 160 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 65536 mod 1 16 2 fieldSet d 40 :@ fence
+  d 160 reg32 16 mod 2 != d 2060 reg32 256 / 32 mod 1 != | { | 0 stop<- } if
+  d 1808 reg32 65536 / 64 mod 1 =
+} ::singleLane
+{ :stop e d let 0 :start 0 :state 0 :v 0 :i tickRate :hz |
+  1 e 0 :@ fence ticks :start
+  { | i 4800 < ticks start - hz 10 / < & } {
+    | e 157 @ :v fence v 4294967295 = { | 0 stop<- } if
+    v 64 mod :state state linkInfo 2 :@
+    state 17 = {
+      | ticks start - 1000000 * hz / linkInfo 5 :@
+      hz 3 * 999 + 1000 / waitTicks ! { | 0 stop<- } if
+      d 128 reg32 :v v 4294967295 = { | 0 stop<- } if
+      v 65536 / 16 mod linkInfo 3 :@ v 1048576 / 64 mod linkInfo 4 :@
+      e 628 reg32 64 mod 17 = linkInfo 4 @ 1 = &
+      linkInfo 3 @ 1 = linkInfo 3 @ 2 = | & stop<-
+    } if
+    hz 99999 + 100000 / waitTicks ! { | 0 stop<- } if i++
+  } while 0
+} ::pollL0
+// Linux __pci_read_base, unassigned 64-bit memory BARs only, decode off.
+{ :stop mask flags let 16 :bytes |
+  mask 16 mod flags != mask 16 < | { | 0 stop<- } if
+  4294967296 mask - flags + :size
+  { | bytes size < } { | bytes 2 * :bytes } while
+  bytes size = { | bytes } { | 0 } ifelse
+} ::barBytes
+{ :stop c i slot let 0 :lo 0 :mask 0 :hi |
+  c i 1 + 4 * has32 ! { | 0 stop<- } if
+  c i 4 * reg32 :lo lo linkInfo slot :@
+  lo 4 != lo 12 != & c i 1 + 4 * reg32 0 != | c 4 reg32 65536 mod 0 != | { | 0 stop<- } if
+  4294967295 c i :@ fence c i 4 * reg32 :mask lo c i :@ fence
+  c i 4 * reg32 lo != mask 16 mod lo != | { | 0 stop<- } if
+  4294967295 c i 1 + :@ fence c i 1 + 4 * reg32 :hi 0 c i 1 + :@ fence
+  c i 1 + 4 * reg32 0 != hi 4294967295 != | c 4 reg32 65536 mod 0 != | { | 0 stop<- } if
+  mask lo barBytes :size size linkInfo slot 1 + :@ size 0 >
+} ::sizeBar
+// One 64 KiB non-prefetchable outbound viewport, BAR0 only, no bus master.
+{ :stop e d a c mem let 0 :v 0 :n |
+  1610612740 c 4 :@ 1614807044 c 6 :@ 1610637312 d 8 :@ fence
+  c 16 reg32 1610612740 != c 24 reg32 1614807044 != | d 32 reg32 1610637312 != |
+  c 20 reg32 0 != | c 28 reg32 0 != | { | 0 stop<- } if
+  2 linkInfo 17 :@
+  0 a 0 :@ 1610612736 a 2 :@ 0 a 3 :@ 1610678271 a 4 :@ 1610612736 a 5 :@ 0 a 6 :@ fence
+  a 0 reg32 a 8 reg32 1610612736 != | a 12 reg32 | a 16 reg32 1610678271 != |
+  a 20 reg32 1610612736 != | a 24 reg32 | { | 0 stop<- } if
+  2147483648 a 1 :@ fence
+  { | n 5 < a 4 reg32 2147483648 != & } {
+    | tickRate 999 + 1000 / waitTicks ! { | 0 stop<- } if n++
+  } while
+  a 4 reg32 2147483648 != e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  3 linkInfo 17 :@
+  402653184 c 32 :@ fence c 128 reg32 402653184 != { | 0 stop<- } if
+  2 d 1 :@ fence d 4 reg32 65536 mod 2 != { | 0 stop<- } if
+  2 c 1 :@ fence c 4 reg32 65536 mod 2 != e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  4 linkInfo 17 :@
+  mem 0 reg32 :v v 65536 mod linkInfo 18 :@ v 65536 / 16 mod linkInfo 19 :@
+  v 65536 mod 17289 =
+} ::readChip
+// AI component identity pairs only. Never follow core or wrapper addresses.
+7 8 vector :romInfo
+// AI 32-bit port zero and preferred wrapper, as 4 KiB page numbers.
+6 8 vector :corePages
+3 8 vector :wrapCount
+{ :stop mem i cib slot let 0 :v 0 :tag 0 :kind 0 :page 0 :extra |
+  cib 512 / 32 mod :ports cib 16384 / 32 mod :masters masters cib 524288 / 32 mod + wrapCount slot 2 / :@
+  ports ! { | 0 stop<- } if
+  masters { | 197 } { | ports 1 > 256 * 133 + } ifelse :kind
+  { | i 896 < } {
+    | mem i @ :v fence i++ v 16 mod :tag
+    tag 1 = tag 15 = | { | 0 stop<- } if
+    v 8 mod 5 = {
+      | v 402653184 - 4096 / :page
+      v 4096 mod 5 = page 0 > & page 256 < & corePages slot @ ! & { | page corePages slot :@ } if
+      v 4096 mod kind = page 256 >= & page 512 < & page 261 != & {
+        | page corePages slot 1 + :@ 1 stop<-
+      } if
+      v 8 / 2 mod i + :i
+      v 16 / 4 mod 3 = {
+        | i 896 >= { | 0 stop<- } if mem i @ 8 / 2 mod i + 1 + :i
+      } if
+    } if
+  } while 0
+} ::describeCore
+{ :stop mem let 0 :i 0 :v 0 :id 0 :vendor 0 :rev 0 :slot ticks :start |
+  mem 3580 has32 ! { | 0 stop<- } if
+  { | i 896 < } {
+    | arenaLeft 300000 < ticks start - tickRate 4 / > | { | 0 stop<- } if
+    mem i @ :v fence i++
+    v 15 = { | i romInfo 1 :@ 1 stop<- } if
+    v 4294967295 = { | 0 stop<- } if
+    v 16 mod 1 = {
+      | i 896 >= { | 0 stop<- } if
+      v 1048576 / :vendor v 256 / 4096 mod :id
+      mem i @ :rev fence i++ rev 16 mod 1 != { | 0 stop<- } if
+      vendor 1215 = vendor 1083 = | {
+        | 0 :slot id 2119 = { | 2 :slot } if id 2121 = { | 3 :slot } if id 2108 = { | 4 :slot } if
+        slot { | romInfo slot @ { | 0 stop<- } if rev 16777216 / 1 + romInfo slot :@ mem i rev slot 2 - 2 * describeCore drop } if
+      } if
+    } if
+  } while 0
+} ::romPairs
+{ :stop e c mem let 0 :kind 0 :p |
+  mem 3580 has32 ! { | 0 stop<- } if
+  mem 0 reg32 268435456 / :kind kind romInfo 0 :@
+  kind 1 != kind 3 != & kind 4 != & { | 0 stop<- } if
+  mem 252 reg32 :p p romInfo 6 :@
+  linkInfo 12 @ 6 = { | 1 stop<- } if
+  p 403722240 != kind 1 != | linkInfo 19 @ 3 != | { | 0 stop<- } if
+  p 402653184 - 4096 / romInfo 5 :@
+  p c 32 :@ fence
+  c 128 reg32 p != e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  mem romPairs
+} ::readRom
+// SYSMEM rev 9, bankidx selects one RAM bank after the ROM banks.
+8 8 vector :ramInfo
+{ :stop mem let 0 :n 0 :skip 0 :old 0 :v 0 :total 1 :ok |
+  mem 64 has32 ! { | 0 stop<- } if
+  mem 0 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 32 mod :n v 32 / 32 mod :skip n ramInfo 3 :@ skip ramInfo 4 :@
+  n ! { | 0 stop<- } if
+  mem 16 reg32 :old old 128 >= { | 0 stop<- } if
+  0 n 1 - { j |
+    ok {
+      | j skip + mem 4 :@ fence
+      tickRate 99999 + 100000 / waitTicks mem 16 reg32 j skip + = & {
+        | mem 64 reg32 :v v 4294967295 = { | 0 :ok } { | total v 128 mod 1 + 8192 * + :total } ifelse
+      } { | 0 :ok } ifelse
+    } if
+  } for
+  old mem 4 :@ fence
+  mem 16 reg32 old != ok ! | { | 0 stop<- } if
+  total ramInfo 5 :@ 1
+} ::bankGeometry
+{ :stop mem let 0 :v |
+  mem 6144 has32 ! { | 0 stop<- } if
+  mem 5128 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 4 mod ramInfo 1 :@ v 4 mod 1 != { | 0 stop<- } if
+  mem 6144 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 2 mod 1 + ramInfo 2 :@ v 2 mod !
+} ::coreUp
+// One ordinary AI core reset, no transition while backplane is busy.
+{ :stop mem let ticks :start tickRate 3 * 9999 + 10000 / :bound 0 :n |
+  { | n 64 < } {
+    | mem 6148 reg32 0 = { | 1 stop<- } if
+    ticks start - bound >= { | 0 stop<- } if n++
+  } while 0
+} ::quietCore
+{ :stop mem bits let tickRate 99999 + 100000 / :delay |
+  mem 6148 has32 ! { | 0 stop<- } if
+  mem 5128 reg32 4 mod 1 > mem 6144 reg32 1 > | mem quietCore ! | { | 0 stop<- } if
+  5 ramInfo 0 :@ 1 mem 1536 :@ fence
+  delay waitTicks ! mem quietCore ! | mem 6144 reg32 1 != | { | 0 stop<- } if
+  6 ramInfo 0 :@ bits 3 + mem 1282 :@ fence
+  mem 5128 reg32 bits 3 + != mem quietCore ! | { | 0 stop<- } if
+  7 ramInfo 0 :@ 0 mem 1536 :@ fence
+  mem quietCore ! mem 6144 reg32 0 != | { | 0 stop<- } if
+  8 ramInfo 0 :@ bits 1 + mem 1282 :@ fence
+  mem 5128 reg32 bits 1 + = delay waitTicks & mem coreUp &
+} ::resetAi
+{ mem | mem 5128 reg32 0 = { | mem 0 resetAi } { | 0 } ifelse } ::wakeRam
+{ :stop e c mem let 0 :old 0 :ok |
+  romInfo 1 @ 218 != romInfo 2 @ 10 != | romInfo 3 @ 10 != | romInfo 4 @ 73 != |
+  c 128 has32 ! | mem 6144 has32 ! | { | 0 stop<- } if
+  0 5 { i | corePages i @ [ 32 288 38 294 1 257 ] i @ != { | 0 stop<- } if } for
+  1 ramInfo 0 :@ c 112 reg32 :old old 4294967295 = e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  402808832 c 32 :@ fence 403857408 c 28 :@ fence
+  c 128 reg32 402808832 = c 112 reg32 403857408 = & c 4 reg32 65536 mod 2 = & {
+    | 2 ramInfo 0 :@
+    mem coreUp :awake
+    awake ! linkInfo 12 @ 8 >= & wrapCount 1 @ 1 = & { | mem wakeRam :awake } if
+    awake {
+      | 3 ramInfo 0 :@ mem bankGeometry :ok
+    } if
+  } if
+  old c 28 :@ fence c 112 reg32 old != { | 0 stop<- } if
+  ok { | 4 ramInfo 0 :@ } if ok
+} ::ramHost
+// DHD download entry: PD1, BAR1 backplane window zero, CA7 held, SYSMEM reset.
+8 8 vector :download
+{ :stop mem let 0 :v 0 :n ticks :start |
+  mem 8680 reg32 :v v 4294967295 = { | 0 stop<- } if
+  v 512 / 2 mod download 1 :@
+  download 1 @ ! { | v 512 + mem 2170 :@ fence } if
+  { | n 128 < ticks start - tickRate 15 * 1000 / < & } {
+    | mem 8680 reg32 :v v 4294967295 = { | 0 stop<- } if
+    v 512 / 2 mod v 131072 / 2 mod & { | 1 stop<- } if n++
+  } while 0
+} ::requestArm
+{ :stop e c mem let 0 :v |
+  mem requestArm ! { | 0 stop<- } if
+  2 download 0 :@ 0 c 33 :@ fence c 132 reg32 { | 0 stop<- } if
+  402784256 c 32 :@ fence 403832832 c 28 :@ fence
+  c 128 reg32 402784256 != c 112 reg32 403832832 != | e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  3 download 0 :@ mem 5128 reg32 download 2 :@ mem 6144 reg32 download 3 :@
+  download 2 @ 1 > download 3 @ 1 > | { | 0 stop<- } if
+  mem 32 resetAi ! { | 0 stop<- } if
+  4 download 0 :@ 402808832 c 32 :@ fence 403857408 c 28 :@ fence
+  c 128 reg32 402808832 != c 112 reg32 403857408 != | mem 5128 reg32 1 != | { | 0 stop<- } if
+  mem 0 resetAi ! { | 0 stop<- } if
+  5 download 0 :@ mem bankGeometry ramInfo 5 @ 2752512 = &
+} ::haltCores
+{ :stop e c mem let 0 :old 0 :bar 0 :ok 0 :v |
+  mem 8680 has32 c 132 has32 & ! ramInfo 5 @ 2752512 != | ramInfo 3 @ 21 != | ramInfo 4 @ 8 != |
+  wrapCount 0 @ 1 != | wrapCount 1 @ 1 != | c 4 reg32 65536 mod 2 != | { | 0 stop<- } if
+  c 112 reg32 :old c 132 reg32 :bar old 4294967295 = bar 4294967295 = | { | 0 stop<- } if
+  1 download 0 :@ 2 download 1 :@ e c mem haltCores :ok
+  download 1 @ 2 = { | 0 stop<- } if
+  old c 28 :@ fence bar c 33 :@ fence
+  mem 8680 reg32 :v v 4294967295 = { | 0 stop<- } if
+  download 1 @ ! v 512 / 2 mod & { | v 512 - mem 2170 :@ fence } if
+  c 112 reg32 old != c 132 reg32 bar != | mem 8680 reg32 512 / 2 mod download 1 @ != | { | 0 stop<- } if
+  ok { | 6 download 0 :@ } if ok
+} ::downloadEntry
+// Standard DW MEM range readback with both memory decoders off. No RAM transfer.
+{ :stop e d a c let 0 :n |
+  0 c 1 :@ fence 0 d 1 :@ fence 0 a 1 :@ fence
+  c 4 reg32 65536 mod d 4 reg32 65536 mod | a 4 reg32 | e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  1 linkInfo 20 :@
+  1617977344 d 8 :@ 1614807040 a 2 :@ 1619001343 a 4 :@ 1614807040 a 5 :@ fence
+  d 32 reg32 1617977344 != a 8 reg32 1614807040 != | a 16 reg32 1619001343 != |
+  a 20 reg32 1614807040 != | a 12 reg32 | a 24 reg32 | a 0 reg32 | c 24 reg32 1614807044 != | { | 0 stop<- } if
+  2 linkInfo 20 :@ 2147483648 a 1 :@ fence
+  { | n 5 < a 4 reg32 2147483648 != & } {
+    | tickRate 999 + 1000 / waitTicks ! { | 0 stop<- } if n++
+  } while
+  a 4 reg32 2147483648 = a 16 reg32 a 8 reg32 - 1 + 4194304 = &
+  { | 4194304 linkInfo 20 :@ 1 } { | 0 } ifelse
+} ::checkSpan
+&copyWords compileTree
+// Transfer only complete words in a single selected backplane window.
+{ :stop from into let from len :n 0 :j arenaLeft :before ticks :start |
+  n 0 <= n 32768 > | into len n != | from elementBytes 4 != | into elementBytes 4 != | { | 0 stop<- } if
+  from into copyWords ! { | 0 stop<- } if
+  ticks start - 1000000 * tickRate / download 4 :@
+  before arenaLeft - download 5 :@ 1
+} ::copyChunk
+{ :stop offset count |
+  2752512 offset count fits ! count 0 <= | { | 0 stop<- } if
+  4194304 2097152 offset + 4194304 mod count fits
+} ::withinRam
+// The signed-source ROW text was packed by pack-row.t0 at build time.
+5382 4 vector :trailer
+2 4 vector :packed
+{ :stop let 0 1 vector :all 0 4 vector :words 0 4 vector :to |
+  packed 0 @ { | 0 stop<- } if
+  all bootAsset ! all len 1785360 != all len 1801084 != & | { | 0 stop<- } if
+  all address 1763972 + 5347 4 words view ! { | 0 stop<- } if
+  trailer address 136 + 5347 4 to view ! { | 0 stop<- } if
+  words to copyWords ! { | 0 stop<- } if
+  65535 5347 - 65536 * 5347 + trailer 5381 :@
+  21388 packed 0 :@ 21388
+} ::prepareRow
+{ :stop rx n let packed 1 @ :at 0 1 vector :buf |
+  packed 0 @ 21388 != rx 13 @ at != | at 96 > | at 48 mod | { | 0 stop<- } if
+  at 96 = { | 34 } { | 50 } ifelse n != { | 0 stop<- } if
+  trailer address 128 1 buf view ! { | 0 stop<- } if
+  2 n 1 - { i | rx i 12 + @ buf at :@ at++ } for
+  at 128 = { | 128 trailer 32 :@ 4276994270 trailer 33 :@ } if
+  at packed 1 :@ at
+} ::seedPart
+{ value | value 4294967295 != value 2 / 2 mod ! & } ::eligible
+{ :stop e c let 0 4 vector :dst 0 4 vector :status |
+  packed 1 @ 128 != romInfo 4 @ 73 != | 2730984 21528 withinRam ! |
+  c 4 reg32 65536 mod 2 != | e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  4194304 c 33 :@ fence c 132 reg32 4194304 != { | 0 stop<- } if
+  1615440872 5382 4 dst view ! { | 0 stop<- } if
+  trailer dst copyWords ! { | 0 stop<- } if
+  14 download 0 :@ 0 c 33 :@ fence
+  c 132 reg32 e 628 reg32 64 mod 17 != | c 4 reg32 65536 mod 2 != | { | 0 stop<- } if
+  // DHD CA7 pre-74 fallback, read only the endpoint's FLOPS word.
+  1614807040 1 4 status view ! { | 0 stop<- } if
+  status 0 @ eligible ! { | 16 download 0 :@ 0 stop<- } if
+  15 download 0 :@
+  0 1 vector :all 0 4 vector :resetWord
+  all bootAsset ! all len 1785360 != all len 1801084 != & | { | 0 stop<- } if
+  all address 1 4 resetWord view ! { | 0 stop<- } if
+  consoleFlags 1 @ ! { | 0 stop<- } if
+  consoleFlags 1 @ () ! { | 0 stop<- } if
+  resetWord 0 @ status 0 :@ fence 17 download 0 :@ 1
+} ::rowCheck
+{ :stop asset tail |
+  asset len 1763971 != asset elementBytes 1 != | tail len 3 != | tail elementBytes 1 != | { | 0 stop<- } if
+  0 2 { i | asset 1763968 i + @ tail i :@ } for fence
+  0 2 { i | asset 1763968 i + @ tail i @ != { | 0 stop<- } if } for 1
+} ::copyTail
+{ :stop e d a c let 0 1 vector :asset 0 4 vector :last 0 1 vector :tail 512 :words 0 :copied 0 :n 0 :copyUs 0 :used |
+  linkInfo 12 @ 11 = { | 440992 :words } if
+  0 1 vector :all all bootAsset ! all len 1785360 != all len 1801084 != & | all 0 1763971 asset sliceBytes ! | 2752508 4 withinRam ! | 0 asset len withinRam ! |
+  linkInfo 20 @ 4194304 != | a 4 reg32 2147483648 != | c 132 reg32 0 != |
+  e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  7 download 0 :@ 2 d 1 :@ fence d 4 reg32 65536 mod 2 != { | 0 stop<- } if
+  2 c 1 :@ fence c 4 reg32 65536 mod 2 != { | 0 stop<- } if
+  4194304 c 33 :@ fence c 132 reg32 4194304 != { | 0 stop<- } if
+  8 download 0 :@ 1615462396 1 4 last view ! { | 0 stop<- } if
+  0 last 0 :@ fence last 0 reg32 0 != { | 0 stop<- } if
+  9 download 0 :@ 0 c 33 :@ fence
+  c 132 reg32 0 != e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  11 download 0 :@
+  { | copied words < } {
+    | words copied - :n n 32768 > { | 32768 :n } if
+    consoleFlags 1 @ { | consoleFlags 1 @ () ! { | 0 stop<- } if } if
+    e 628 reg32 64 mod 17 != c 132 reg32 0 != | c 4 reg32 65536 mod 2 != | { | 0 stop<- } if
+    0 4 vector :src 0 4 vector :dst
+    asset address copied 4 * + n 4 src view 1616904192 copied 4 * + n 4 dst view & ! { | 0 stop<- } if
+    src dst copyChunk ! { | 0 stop<- } if
+    copyUs download 4 @ + :copyUs used download 5 @ + :used
+    copied n + :copied copied 4 * download 6 :@
+  } while
+  copyUs download 4 :@ used download 5 :@ 10 download 0 :@
+  words 512 = { | 1 stop<- } if
+  12 download 0 :@ 1618668160 3 1 tail view ! { | 0 stop<- } if
+  asset tail copyTail ! { | 0 stop<- } if
+  asset len download 6 :@ 13 download 0 :@ e c rowCheck
+} ::firstBlock
+// Only the pinned image's first word is a candidate CA7 reset instruction.
+{ :stop e d a c mem let c 112 reg32 :old 0 :ok |
+  download 0 @ 17 != old 4294967295 = | { | 0 stop<- } if
+  0 c 1 :@ fence 0 d 1 :@ fence 0 a 1 :@ fence
+  c 4 reg32 65536 mod d 4 reg32 65536 mod | a 4 reg32 | e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  e d a c mem readChip ! { | 0 stop<- } if
+  402784256 c 32 :@ fence 403832832 c 28 :@ fence
+  c 128 reg32 402784256 = c 112 reg32 403832832 = & mem 5128 reg32 33 = &
+  mem 6144 reg32 0 = & mem 8680 reg32 131072 / 2 mod & {
+    | 18 download 0 :@ mem 0 resetAi :ok
+  } if
+  old c 28 :@ fence ok c 112 reg32 old = &
+} ::launchArm
+20 4 vector :ipc 1 8 vector :activeReport
+{ ptr bytes | ptr 4 mod ! ptr 2097152 - bytes withinRam & ptr bytes + 4828136 <= & } ::sharedRange
+{ :stop c ptr dst count let ptr 4194304 / 4194304 * :win |
+  ptr count 4 * sharedRange ! c 4 reg32 65536 mod 2 != | { | 0 stop<- } if
+  win c 33 :@ fence c 132 reg32 win != { | 0 stop<- } if
+  1614807040 ptr win - + count 4 dst view
+} ::sharedView
+// DHD uses a 16-bit TCM load/store, with a negotiated 2- or 4-byte stride.
+// Bound the entire span, including the last two bytes actually accessed.
+// After the ready token the firmware publishes ring positions in SYSMEM.
+// The final four bytes continue to hold the shared pointer (DHD readshared).
+{ ptr items width let 0 :span |
+  width 2 = width 4 = | items 0 > & items 65535 <= & {
+    | items 1 - width * 2 + :span ptr 2 mod ! ptr 2097152 - span withinRam & ptr span + 4849660 <= &
+  } { | 0 } ifelse
+} ::indexRange
+// Each TCM element is accessed through its own checked aperture. The logical
+// array may cross an aperture boundary, but no 16-bit transaction may do so.
+{ ptr count step |
+  count 0 > count 65535 <= & step 2 = step 4 = | & {
+    | ptr 1 step indexRange ptr count 1 - step * + 1 step indexRange &
+  } { | 0 } ifelse
+} ::indexArray
+{ :stop e c last let 0 :odd 0 :width 0 :items ticks :start 0 :ptr 0 :flags 0 4 vector :hdr 0 4 vector :dir |
+  4194304 c 33 :@ fence c 132 reg32 4194304 != { | 0 stop<- } if
+  19 download 0 :@
+  { | ptr 0 = ptr 3944486115 = | } {
+    | ticks start - tickRate 5 * >= arenaLeft 280000 < | { | 0 stop<- } if
+    consoleFlags 1 @ () ! e 628 reg32 64 mod 17 != | c 4 reg32 65536 mod 2 != | { | 0 stop<- } if
+    tickRate 100 / waitTicks ! { | 0 stop<- } if fence last 0 @ :ptr
+  } while
+  ticks start - 1000000 * tickRate / ipc 3 :@
+  c ptr hdr 21 sharedView ! { | 0 stop<- } if
+  20 download 0 :@ hdr 0 @ :flags flags 256 mod ipc 0 :@
+  flags 256 mod 7 != flags 512 / 4 mod | { | 0 stop<- } if
+  hdr 20 @ ipc 8 :@ flags ipc 5 :@ hdr 8 @ 65536 / ipc 6 :@ hdr 9 @ ipc 7 :@
+  ptr ipc 18 :@ hdr 12 @ ipc 19 :@
+  21 download 0 :@ c ipc 19 @ dir 15 sharedView ! { | 0 stop<- } if
+  dir 13 @ ipc 1 :@ dir 14 @ ipc 2 :@
+  flags 1048576 / 2 mod { | 2 } { | 4 } ifelse :width width ipc 4 :@
+  dir 13 @ 2818088 != dir 14 @ 65536 mod 4 != | { | 0 stop<- } if
+  23 download 0 :@ dir 0 @ 80 sharedRange ! { | 0 stop<- } if
+  1 4 { i |
+    23 i + download 0 :@ i 3 < { | 43 } { | 4 } ifelse :items
+    dir i @ :at at ipc 13 i + :@
+    at items width indexArray ! {
+      | at ! 2 * at 2 mod + at 2097152 < 4 * + at 4828136 >= 8 * + at items 1 - width * + 4849660 >= 16 * + 32 + ipc 12 :@ 0 stop<-
+    } if
+    odd 2 * at 4 mod 2 / + :odd
+  } for
+  odd ipc 12 :@
+  // Read only the five negotiated common descriptors, before any registration.
+  0 4 vector :records 0 :empty 0 :shape 0 :dirBase dir 0 @ :dirBase
+  dirBase ipc 13 :@ c dirBase records 20 sharedView ! { | 0 stop<- } if
+  0 4 { i |
+    empty 2 * records i 4 * 2 + @ records i 4 * 3 + @ | ! + :empty
+    shape 2 * records i 4 * 1 + @ ! + :shape
+  } for empty ipc 9 :@ shape ipc 10 :@
+  22 download 0 :@ 1
+} ::waitShared
+{ :stop e d a c mem let 0 :ok |
+  download 0 @ 6 != download 1 @ 1 != | c 132 reg32 0 != | mem 8680 reg32 131072 / 2 mod ! |
+  ramInfo 5 @ 2752512 != | { | 0 stop<- } if
+  e d a c checkSpan ! { | 0 stop<- } if
+  e d a c firstBlock :ok
+  ok linkInfo 12 @ 11 = & {
+    | 0 4 vector :last
+    e d a c mem launchArm :ok
+    ok { | e d a c checkSpan :ok } if
+    ok {
+      | 2 d 1 :@ fence 2 c 1 :@ fence
+      d 4 reg32 65536 mod 2 = c 4 reg32 65536 mod 2 = & 1615462396 1 4 last view & :ok
+      ok { | e c last waitShared :ok } if
+      ok activeReport 0 @ ! ! & {
+        | c 4 reg32 65536 mod 2 = d 4 reg32 65536 mod 2 = & e 628 reg32 64 mod 17 = & {
+          | e d c mem activeReport 0 @ () ipc 11 :@
+        } if
+      } if
+    } if
+  } if
+  0 c 33 :@ fence c 132 reg32 0 = ok &
+} ::loadTest
+{ :stop e d a c mem let 7 4 vector :saved 0 :ok 0 :bridge 0 :win |
+  d 32 has32 a 24 has32 & c 128 has32 & mem 0 has32 & e 628 has32 & ! { | 0 stop<- } if
+  linkInfo 13 @ 4 != linkInfo 14 @ 65536 != | linkInfo 15 @ 4 != | linkInfo 16 @ 4194304 != |
+  d 4 reg32 65536 mod | c 4 reg32 65536 mod | a 4 reg32 | e 628 reg32 64 mod 17 != |
+  c 16 reg32 4 != | c 24 reg32 4 != | { | 0 stop<- } if
+  d 32 reg32 :bridge c 128 reg32 :win
+  bridge 4294967295 = win 4294967295 = | { | 0 stop<- } if
+  0 6 { i | a i 4 * reg32 saved i :@ } for
+  1 linkInfo 17 :@ e d a c mem readChip :ok
+  ok linkInfo 12 @ 5 >= & { | e c mem readRom :ok } if
+  ok linkInfo 12 @ 7 >= & { | e c mem ramHost :ok } if
+  ok linkInfo 12 @ 9 >= & { | e c mem downloadEntry :ok } if
+  ok linkInfo 12 @ 10 >= & { | e d a c mem loadTest :ok } if
+  ok linkInfo 12 @ 4 = & { | e d a c checkSpan :ok } if
+  0 c 1 :@ fence 0 d 1 :@ fence 0 a 1 :@ fence
+  c 4 reg32 65536 mod d 4 reg32 65536 mod | a 4 reg32 | { | 0 stop<- } if
+  win c 32 :@ 4 c 6 :@ 4 c 4 :@ bridge d 8 :@ fence
+  2 6 { i | saved i @ a i :@ } for saved 0 @ a 0 :@ fence
+  0 6 { i | a i 4 * reg32 saved i @ != { | 0 stop<- } if } for
+  c 128 reg32 win != c 16 reg32 4 != | c 24 reg32 4 != | d 32 reg32 bridge != | { | 0 stop<- } if
+  ok { | 5 linkInfo 17 :@ } if ok
+} ::chipTrial
+{ :stop e d c let 0 4 vector :a 0 4 vector :mem |
+  347079168 7 4 a view 1610612736 2171 4 mem view & ! { | 0 stop<- } if
+  e d a c mem chipTrial
+} ::chipHost
+// Outbound CFG0 only, 01:00.0. No memory window or DMA.
+{ :stop e d a c let 0 :id 0 :n |
+  a 8 reg32 1627381760 != a 12 reg32 0 != | a 16 reg32 1627389951 != |
+  a 20 reg32 16777216 != | a 24 reg32 0 != | a 0 reg32 4 != | { | 0 stop<- } if
+  2 linkInfo 11 :@
+  2147483648 a 1 :@ fence
+  { | n 5 < a 4 reg32 2147483648 != & } {
+    | tickRate 999 + 1000 / waitTicks ! { | 0 stop<- } if n++
+  } while
+  a 4 reg32 2147483648 != d 4 reg32 8 mod | e 628 reg32 64 mod 17 != | { | 0 stop<- } if
+  3 linkInfo 11 :@
+  c 0 reg32 :id id 65536 mod linkInfo 8 :@ id 65536 / linkInfo 9 :@
+  id 1145115876 != { | 0 stop<- } if
+  c 4 reg32 65536 mod linkInfo 10 :@ linkInfo 10 @ 8 mod { | 0 stop<- } if
+  linkInfo 12 @ 2 >= { | c 4 13 sizeBar ! { | 0 stop<- } if c 6 15 sizeBar ! { | 0 stop<- } if } if
+  linkInfo 12 @ 3 >= { | e d c chipHost stop<- } if 1
+} ::cfgRead
+{ :stop e d a c let 7 4 vector :saved 0 :bus 0 :ok |
+  a 24 has32 c 4 has32 & d 24 has32 & e 628 has32 & ! { | 0 stop<- } if
+  e 628 reg32 64 mod 17 != d 4 reg32 8 mod | a 4 reg32 0 != | { | 0 stop<- } if
+  d 24 reg32 :bus bus 4294967295 = { | 0 stop<- } if
+  0 6 { i | a i 4 * reg32 saved i :@ } for
+  1 linkInfo 11 :@
+  bus 16777216 / 16777216 * 16711936 + d 6 :@ fence
+  d 24 reg32 16777216 mod 16711936 = {
+    | 1627381760 a 2 :@ 0 a 3 :@ 1627389951 a 4 :@ 16777216 a 5 :@ 0 a 6 :@ 4 a 0 :@ fence
+    e d a c cfgRead :ok
+    0 a 1 :@ fence
+    a 4 reg32 0 = {
+      | 2 6 { i | saved i @ a i :@ } for saved 0 @ a 0 :@ fence
+    } if
+  } if
+  bus d 6 :@ fence
+  0 6 { i | a i 4 * reg32 saved i @ != { | 0 :ok } if } for
+  ok d 24 reg32 bus = & :ok ok { | 4 linkInfo 11 :@ } if ok
+} ::cfgTrial
+{ :stop e d let 0 4 vector :a 0 4 vector :c |
+  linkInfo 3 @ 2 != { | 0 stop<- } if
+  0 9 { i | tickRate 99 + 100 / waitTicks ! { | 0 stop<- } if } for
+  347078656 7 4 a view 1627381760 34 4 c view & ! { | 0 stop<- } if
+  e d a c cfgTrial
+} ::identifyPort
+{ :stop e d reset wlan let 0 :v |
+  tickRate 49 + 50 / waitTicks ! { | 0 stop<- } if
+  reset 4 reg32 2 mod ! wlan 4 reg32 4 / 2 mod ! | { | 0 stop<- } if
+  5 linkInfo 1 :@
+  e d portSetup ! { | 0 stop<- } if
+  6 linkInfo 1 :@
+  e d pollL0 :up up linkInfo 12 @ & { | e d identifyPort drop } if up
+} ::releasedPort
+{ :stop e d reset wlan let 0 :v 0 :data 0 :ok |
+  e 4132 has32 d 2880 has32 & ! { | 0 stop<- } if
+  reset wlan heldReset ! linkInfo 0 @ 1 != | { | 0 stop<- } if
+  1 linkInfo 1 :@
+  0 e 0 :@ fence
+  d 4 reg32 :v v 65536 mod linkInfo 6 :@
+  v 8 mod { | 0 stop<- } if
+  2 linkInfo 1 :@
+  d 112 reg32 :v
+  v 256 mod 16 != v 1048576 / 16 mod 4 != | { | 0 stop<- } if
+  d 124 reg32 :v v 1024 mod linkInfo 7 :@
+  v 1024 mod 36 != { | 0 stop<- } if
+  3 linkInfo 1 :@
+  e 628 reg32 :v v 64 mod linkInfo 2 :@
+  v 64 mod 0 != reset wlan heldReset ! | { | 0 stop<- } if
+  d singleLane ! reset wlan heldReset ! | { | 0 stop<- } if
+  reset 4 reg32 :data data 2 mod { | 0 stop<- } if
+  4 linkInfo 1 :@
+  data 1 + reset 1 :@ fence
+  e d reset wlan releasedPort :ok
+  reset 4 reg32 :data
+  data 4294967295 != { | data 2 / 2 * reset 1 :@ fence } if
+  0 e 0 :@ fence
+  reset wlan heldReset ! { | 0 stop<- } if
+  e 848 reg32 :v v 4294967295 = v 2 / 2 mod ! | { | 0 stop<- } if
+  v 2 - e 212 :@ fence tickRate 49999 + 50000 / waitTicks :delay
+  v e 212 :@ fence
+  ok delay & { | 7 linkInfo 1 :@ } if ok delay &
+} ::tryPort
+{ :stop reset wlan let 0 4 vector :e 0 4 vector :d |
+  340918356 1034 4 e view 343932928 721 4 d view & ! { | 0 stop<- } if
+  e d reset wlan tryPort
+} ::trainHost

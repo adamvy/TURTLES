@@ -1,0 +1,9 @@
+// Same public fixture as the USB calls, before compileTree. Discard all outputs.
+ticks :coldStart
+calcOne calcTwo & calcThree & calcFour & :coldOK
+ticks coldStart - 1000000 * tickRate / coldOK * :coldUs
+coldOK &
+0 47 { i | 0 ptk i :@ } for
+0 63 { i | 0 outKeys i :@ } for
+95 110 { i | 0 testTwo i :@ 0 testFour i :@ } for
+0 fastBlocks 0 :@ 0 fastDigests 0 :@

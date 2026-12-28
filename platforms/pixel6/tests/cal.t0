@@ -1,0 +1,15 @@
+1173 4 vector :calPhy 93 4 vector :calPcs 3 4 vector :calReset
+{ seq | calPhy calPcs calReset seq calRun } ::runTest
+calPhy calPcs 2 4 vector calDown calRun ! &
+1172 4 vector calPcs calReset calDown calRun ! &
+calPhy 93 2 vector calReset calDown calRun ! &
+255 calPhy 256 :@ 115 calPcs 2 :@ 239 calPhy 372 :@
+calDown runTest & calPhy 256 @ 127 = & calPhy 1172 @ 128 = &
+ticks :before calClear runTest & ticks before - tickRate 1000 / >= &
+calPhy 54 @ 40 = & calPhy 1172 @ 0 = &
+calConfig runTest & calPhy 256 @ 128 = & calPhy 372 @ 247 = &
+calPcs 2 @ 211 = & calPcs 85 @ 458965 = & calPhy 765 @ 4 = &
+calReset 0 @ 1 = & calReset 1 @ 1 = & calReset 2 @ 1 = &
+calDown runTest & calPhy 256 @ 0 = &
+4294967295 calPcs 2 :@ 0 calReset 0 :@
+calConfig runTest ! & calReset 0 @ 0 = &

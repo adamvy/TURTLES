@@ -1,0 +1,53 @@
+// Cold v1 attach only. HSI2 Wi-Fi domain, one bank, no stream or enable changes.
+// Result is the last confirmed stage. No address or permission comes from USB.
+5 8 vector :bindState
+{ :bad regs bank table encoded attr let 4224 bank 2 * + :slot 0 :ver |
+  bank 2 < bank 3 > | regs elementBytes 4 != | regs len slot 2 + < |
+  attr 1 != | table address 16 / encoded != | table address 1073741824 / bank != |
+  table 65536 s2ArenaPA table address != | table address 65536 mod | { | 0 bad<- } if
+  1 bindState 0 :@ regs 96 reg32 :ver ver 65536 / bindState 1 :@
+  ver 65536 / 4352 != { | 0 bad<- } if
+  2 bindState 0 :@ regs 0 reg32 :ver ver 4294967295 = ver 2 mod | { | 0 bad<- } if
+  3 bindState 0 :@ regs slot 1 + 4 * reg32 { | 0 bad<- } if
+  // In 1 GiB deny mode the base is ignored, even if nonzero. Do not dereference it.
+  4 bindState 0 :@ regs slot 1 + 4 * reg32 regs 0 reg32 ver != | { | 0 bad<- } if
+  // The freshly allocated, zeroed leaf denies every transaction.
+  5 bindState 0 :@ fence encoded regs slot :@ fence
+  regs slot 4 * reg32 encoded != { | 0 bad<- } if
+  6 bindState 0 :@ attr regs slot 1 + :@ fence
+  regs slot 1 + 4 * reg32 attr != regs slot 4 * reg32 encoded != | { | 0 bad<- } if
+  table address bindState 4 :@ 7 bindState 0 :@ 1
+} ::bindCold
+// GS101 v1. Google s2mpu-lib.c range_invalidate_mptc_vid_specific.
+// Only the private page just changed by s2Bank, only VID1. A fault is terminal.
+{ :bad r table index let imageBase 1073741824 / :bank 4224 bank 2 * + :slot
+  bank 262144 * index + :ppn |
+  index 0 < index 262144 >= | r 17404 has32 ! | table 65536 s2ArenaPA table address != |
+  table address bindState 4 @ != | bindState 0 @ 7 != | { | 0 bad<- } if
+  r 0 reg32 5 != r 4 reg32 | r 8192 reg32 | r slot 4 * reg32 table address 16 / != |
+  r slot 1 + 4 * reg32 1 != | { | 0 bad<- } if
+  fence ppn r 1033 :@ ppn 1 + r 1034 :@ fence 65539 r 1032 :@ fence
+  r 0 reg32 5 = r 8192 reg32 ! &
+} ::syncV1
+{ :stop b let 0 4 vector :regs 0 :domain |
+  bindState 2 @ signals 23 @ 2 != | linkInfo 0 @ | wlTried 0 @ | arenaLeft 700000 < | { | -1 stop<- } if
+  b wifiProfile 11 != b 5 wifiStatus 1 != | { | -1 stop<- } if
+  1 bindState 2 :@
+  340262912 4352 4 regs view ! { | -1 stop<- } if
+  imageBase 1073741824 / { m | m switch$
+    'syncLeaf { table index self | regs table index syncV1 }
+    'bindDenied { table bank encoded attr self | regs bank table encoded attr bindCold }
+    { self | 0 }
+  end } s2Bank :domain
+  domain bindState 3 :@ bindState 0 @
+} ::bindWifi
+// Read back only the PCIe domain that this OS just initialized.
+{ :stop b let 0 4 vector :regs imageBase 1073741824 / :bank 0 :count |
+  bindState 0 @ 7 != b wifiProfile 11 != | linkInfo 0 @ | b 5 wifiStatus 1 != | { | -1 stop<- } if
+  340262912 4352 4 regs view ! { | -1 stop<- } if
+  0 63 { i |
+    i 4 < i 34 >= | {
+      | regs 16900 i 8 * + reg32 i bank = != { | count stop<- } if count++
+    } if
+  } for count
+} ::checkDeny

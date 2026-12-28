@@ -1,0 +1,7 @@
+parentFields -1 = &
+0 pin 1 :@
+0 4 vector :sel 503845024 513 4 sel view &
+7 sel 0 :@ 1 sel 2 :@ 15 sel 510 :@ 7 sel 512 :@
+parentFields 29175 = &
+0 3 { i | 65536 sel [ 0 2 510 512 ] i @ :@ parentFields -1 = & 0 sel [ 0 2 510 512 ] i @ :@ } for
+parentFields 0 = &

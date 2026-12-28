@@ -1,0 +1,14 @@
+4 8 vector :sampleSize 17219123 sampleSize 0 :@ 50511772 sampleSize 1 :@
+48 1 vector :ptk 64 1 vector :outKeys
+arenaLeft :before
+testPMK testAP testSTA testAN testSN ptk pairwiseKeys &
+ptk testTwo 0 keyMic &
+0 15 { i | testTwo 95 i + @ testMIC i @ = & } for
+before arenaLeft - sampleSize 2 :@
+arenaLeft :before3
+ptk testThree testRSN outKeys verifyGroup &
+ptk testFour 0 keyMic &
+0 15 { i | testFour 95 i + @ testAnswer i 4 + @ = & } for
+20 52 { i | outKeys i @ testAnswer i @ = & } for
+before3 arenaLeft - sampleSize 3 :@
+1 testThree 81 :@ ptk testThree testRSN outKeys verifyGroup ! &

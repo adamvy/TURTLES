@@ -1,0 +1,33 @@
+// One synchronous SET at a time. Provider owns ring indices, freshness,
+// bounded wait and quiescence. Never reuse an ambiguously completed page.
+{ page n let 0 1 vector :b |
+  page .cpuPage { | page .cpuPage address n 1 b view { | 0 n 1 - { i | 0 b i :@ } for } if } if
+} ::eraseRequest
+{ :bad io tx rx id txn let 30 4 vector :slots 4 4 vector :cursor 0 :busy |
+  tx ! rx ! | id 0 <= | id 65534 >= | txn 1 < | txn 65535 > | { | 0 bad<- } if
+  { m | m switch$
+    'supportsStation { mode self | mode io .supportsStation }
+    'fillKey { mode b self | mode b io .fillKey }
+    'wlSet { :stop cmd b self let 0 1 vector :buf 0 :a 0 :d 6 4 vector :ack 6 4 vector :done |
+      busy txn 65535 > | b elementBytes 1 != | b len 4 < | b len 2048 > |
+      tx .cpuPage ! | rx .cpuPage ! | { | 0 stop<- } if
+      1 :busy tx .cpuPage address b len 1 buf view ! { | 0 stop<- } if
+      rx .stagePage :a a ! { | rx .cancelStage drop 0 stop<- } if
+      b buf 0 wlCopy tx .stagePage :d
+      0 cursor 0 :@ 0 cursor 1 :@
+      d ! a d = | slots cursor 11 id a 2048 0 versionSlot ! |
+      slots cursor d txn cmd b wlSetSlot ! | {
+        | rx .cancelStage drop tx .cancelStage drop tx b len eraseRequest 0 stop<-
+      } if
+      tx .publishPage rx .publishPage & ! { | 0 stop<- } if
+      fence slots ack done io .exchange ! { | 0 stop<- } if
+      ack 0 @ 65536 mod 10 != ack 1 @ 65534 != | ack 2 @ 65536 mod | ack 3 @ cmd != | { | 0 stop<- } if
+      tx .retirePage ! { | 0 stop<- } if tx b len eraseRequest
+      done 0 @ 65536 mod 12 != done 1 @ id != | done 3 @ 65536 / txn != |
+      done 3 @ 65536 mod b len > | done 4 @ cmd != | { | 0 stop<- } if
+      rx .retirePage ! { | 0 stop<- } if rx done 3 @ 65536 mod eraseRequest
+      done 2 @ 65536 mod { | 0 stop<- } if txn++ 0 :busy 1
+    }
+    { self | 0 }
+  end }
+} ::stationControl

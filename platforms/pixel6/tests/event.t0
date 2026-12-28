@@ -1,0 +1,4 @@
+pageState 2 @ 0 = & preparePage ! & handoff & preparePage &
+eventPage address imageBase 12587008 + >= & eventPage address 4096 mod 0 = &
+305419896 eventPage 1023 :@ eventPage 1023 @ 305419896 = &
+preparePage ! & pageState 2 @ 0 = &
