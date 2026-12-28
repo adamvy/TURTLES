@@ -4,6 +4,8 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
+    "test": "node --test test/assembler.test.mjs && npm run build:site && node test/site-package.mjs",
+    "test:boot": "npm test && node --test test/boot-images.mjs",
     "build": "node src/arm/build.mjs",
     "build:site": "node tools/site.mjs",
     "start": "node tools/site.mjs --serve"
