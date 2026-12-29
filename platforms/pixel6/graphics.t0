@@ -1,0 +1,8 @@
+{ a b | a b > { | a } { | b } ifelse } ::max
+{ a b | a b < { | a } { | b } ifelse } ::min
+{ n | n n neg max } ::abs
+{ a b | a b / } ::div
+{ c | 0 0 width height c rect } ::cls
+{ r g b | r 65536 * g 256 * + b + } ::rgb
+180 :width 360 :height
+{ | } ::show

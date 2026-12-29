@@ -1,0 +1,8 @@
+// Match ASPRX POST_PMU while GLOBAL_EN, AMP_EN and boost are off.
+// The gain control stays at the digital mute code. No PCM is started.
+{ :bad |
+  1 quietCodec ! 1 8212 ampRead 1 bitAnd | { | 0 bad<- } if
+  1 18432 ampRead 196608 bitAnd 196608 != 1 8228 ampRead 16 bitAnd 16 != |
+  { | 0 bad<- } if
+  1 8228 16 0 chipField 1 quietCodec &
+} ::routeMuted

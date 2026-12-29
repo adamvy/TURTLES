@@ -1,0 +1,19 @@
+// Synthetic inspection-only fixture. Do not launch this partial lifecycle.
+{ :stop call let 0 :rc 0 :n 0 :i |
+  dirState 0 @ 1 != { | 0 stop<- } if
+  0 call () :rc rc dirState 1 :@
+  rc { | 0 stop<- } if
+  2 dirState 0 :@
+  1 call () :n n dirState 2 :@ fence
+  n -3 = n -12 = | n -13 = | n 4096 > | { | 0 stop<- } if
+  n 0 > {
+    | dirPage n findIPC :i i dirState 3 :@
+    i { | dirPage i 9 + @ dirState 4 :@ dirPage i 14 + @ dirState 5 :@ } if
+    3 dirState 0 :@
+    2 call () :rc rc dirState 6 :@ rc { | 0 stop<- } if
+  } if
+  4 dirState 0 :@
+  3 call () :rc rc dirState 7 :@ rc { | 0 stop<- } if
+  5 dirState 0 :@ i 0 >
+} ::inspectDirectory
+{ call | prepareDirectory { | call inspectDirectory } { | 0 } ifelse } ::readDirectory

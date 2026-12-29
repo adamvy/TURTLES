@@ -1,0 +1,15 @@
+{ let 23 4 vector :h 1600 4 vector :pcm 6 8 vector :s 0 :draws
+    { n | draws++ 1 } :draw |
+  65536 h 8 :@ 6400 h 17 :@ 4 h 19 :@
+  h pcm s 0 resetConcert ! 0 h 19 :@
+  h pcm s 0 resetConcert & h pcm s 0 draw pumpConcert 1 = &
+  h 19 @ 6400 = & draws 1 = &
+  h pcm s 499999 draw pumpConcert 1 = & draws 1 = &
+  h pcm s 500000 draw pumpConcert -3 = & h 19 @ 6400 = &
+  5 h 20 :@ h pcm s 1 draw pumpConcert -1 = &
+  6404 h 20 :@ h pcm s 1 draw pumpConcert -1 = &
+  6400 h 20 :@ h pcm s 1 draw pumpConcert -2 = &
+  draws 1 = & h pcm s 0 resetConcert &
+  h pcm s 1 { n | 0 } pumpConcert -5 = &
+} ::clockStops
+clockStops &

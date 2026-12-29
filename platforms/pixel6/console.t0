@@ -1,5 +1,5 @@
 // Lab names cannot shadow runtime or hardware words. Cost bounds nested calls.
-18 8 vector :userNames 18 1 vector :userCost
+18 0 []WithValue :userNames 18 1 vector :userCost
 { :bad rx start n let 0 :v |
   n 4 < n 15 > | { | 0 bad<- } if
   rx start 3 bytes$ " lab" =$ ! { | 0 bad<- } if
@@ -12,12 +12,21 @@
   n 1 < n 18 > | { | 0 bad<- } if
   0 n 1 - { j | rx a j + @ 48 < rx a j + @ 57 > | { | 0 bad<- } if } for 1
 } ::integerToken
-{ :done rx tx n let 12 :i n 12 + :end depth :avail 0 :a 0 :s 0 :j 0 :k
-  0 :slot 0 :cost 0 :def 0 :last 0 :op 0 :name 0 :val |
+// Bindings and saved operands are ordinary values. Previously compiled
+// callers still read the original binding after a name is rebound.
+82 0 []WithValue :sessionRoots
+{ index | sessionRoots index @ } ::readBinding
+{ v | { | v } } ::pushValue
+// Emit short-lived T0 actions while checking the line. A bad token discards
+// the entire list before anything runs. Definitions use the normal compiler.
+8 8 vector :linePlan
+{ :done rx tx n avail free actions let 12 :i n 12 + :end 0 :a 0 :s 0 :j 0 :k
+  0 :slot 0 :cost 0 :def 0 :action 0 :op 0 :val |
+  0 linePlan 0 :@ -1 linePlan 7 :@
   n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
-  arenaLeft 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
+  free 240000 < { | 1 consoleFlags 2 :@ tx 5 " session memory limit" message done<- } if
   12 end 1 - { j | rx j @ 32 < rx j @ 126 > | { | tx 2 " printable ASCII only" message done<- } if } for
-  rx 12 n bytes$ " .free" =$ { | tx 0 arenaLeft >$ message done<- } if
+  rx 12 n bytes$ " .free" =$ { | tx 0 free >$ message done<- } if
   rx 12 @ 123 = {
     | n 12 < rx 12 6 bytes$ " { x | " =$ ! | { | tx 2 " use { x | ... } ::labName" message done<- } if
     18 :i 0 :avail 1 :def
@@ -25,13 +34,14 @@
   { | i end < } {
     | i :a { | i end < rx i @ 32 != & } { | i++ } while
     i a - :k k ! { | tx 2 " use single spaces" message done<- } if
-    rx a k bytes$ :s
+    0 :action rx a k bytes$ :s
     s " }" =$ def & {
       | avail 1 != end i - 7 < | { | tx 2 " expected one result and ::labName" message done<- } if
       rx i 3 bytes$ "  ::" =$ ! { | tx 2 " expected ::labName" message done<- } if
       i 3 + :j end :i cost++
     } {
-      | s switch$ '+ 1 '- 1 '* 1 'print 2 'meter 3 0 end :op
+      | s switch$ '+ { | + } '- { | - } '* { | * } 0 end :action
+      action { | 1 } { | s switch$ 'print 2 'meter 3 0 end } ifelse :op
       op 1 = {
         | avail 2 < { | tx 4 " error stack underflow" message done<- } if avail--
       } {
@@ -42,33 +52,88 @@
             | i end != avail 1 < | { | tx 2 " expected a value then :labName" message done<- } if
             a 1 + :j 0 :cost
           } {
-            | def s " x" =$ & rx a k integerToken | { | avail++ } {
+            | def s " x" =$ & rx a k integerToken | { | def ! { | s parseInt pushValue :action } if avail++ } {
               | 0 :slot 0 :val
               { | slot 18 < userNames slot @ 0 != & } {
                 | userNames slot @ s =$ { | slot 1 + :val } if slot++
               } while
               val ! { | tx 1 " error unknown word" message done<- } if
-              userCost val 1 - @ :val
+              val 1 - :slot userCost slot @ :val
+              def ! { | slot readBinding val ! { | pushValue } if :action } if
               val { | avail 1 < { | tx 4 " error stack underflow" message done<- } if cost val + :cost } { | avail++ } ifelse
             } ifelse
           } ifelse
         } ifelse
       } ifelse
     } ifelse
-    op 2 < { | i :last } if
+    action def ! & { | action actions actions len :@ } if
     cost 16 > avail 64 > | { | tx 5 " call or stack limit" message done<- } if i++
   } while
   def j ! & { | tx 2 " incomplete definition" message done<- } if
   j {
     | rx j end j - userName ! { | tx 2 " use lab plus letters" message done<- } if
     userNames 0 indexOf :slot slot 0 < { | tx 5 " definition limit" message done<- } if
-    rx j end j - bytes$ :name
   } if
-  last { | rx 12 last 12 - bytes$ eval } if
-  j { | name userNames slot :@ cost userCost slot :@ } if
+  1 linePlan 0 :@ n linePlan 1 :@ j linePlan 2 :@ slot linePlan 3 :@
+  cost linePlan 4 :@ def linePlan 5 :@ op linePlan 6 :@
+} ::checkLine
+{ :done tx op let 0 :val |
   op 2 = { | >$ nl +$ prompt +$ tx putText done<- } if
   op 3 = { | :val val 0 < val 8 > | { | val tx 2 " meter expects 0..8" message done<- } if
-    idlePanel val 1700 bars } if
+    val linePlan 7 :@ } if
   prompt tx putText
-} ::consoleLine
+} ::showLine
+
+&recordSession compileTree
+&checkLine compileTree
+sessionRoots 12288 wordSpace 12288 wordSpace systemHeap :sessionHeap
+sessionRoots sessionHeap 65536 turns :runTurn
+2 8 vector :lineFactory
+{ | lineFactory address () sessionRoots linePlan 3 @ :@ 1
+} ::makeFunction
+
+// Publish only validated definitions between turns. A top-level factory
+// has no lexical imports. Its compiled body and getter stay stationary.
+{ rx n let linePlan 2 @ :j linePlan 3 @ :slot
+    rx j n 12 + j - bytes$ :name linePlan 5 @ :fn 0 :program |
+  fn {
+    | " { | " rx 12 j 15 - bytes$ +$ "  }" +$ eval :program
+    program compileTree
+    program ops lineFactory 0 :@ &makeFunction runTurn () ! &stopCopy if
+  } if
+  sessionRoots sessionHeap .collect drop
+  " { | " slot >$ +$ "  readBinding " +$ fn { | " () " +$ } if
+  " } ::" +$ name +$ eval
+  name userNames slot :@ linePlan 4 @ userCost slot :@
+} ::publishLine
+
+{ let 0 :size 0 :free 0 :rx 0 :tx 0 :n 0 :result
+  { input output count let [ ] :actions depth :base |
+    input output count size free actions checkLine
+    linePlan 0 @ {
+      | 0 size 1 - { i | sessionRoots i 18 + @ 0 sessionRoots i 18 + :@ } for
+      0 actions len 1 - { i | actions i @ () } for
+      linePlan 2 @ {
+        | linePlan 5 @ ! { | sessionRoots linePlan 3 @ :@ } if
+        prompt output putText
+      } { | output linePlan 6 @ showLine } ifelse
+      linePlan 7 @ 0 >= { | idlePanel linePlan 7 @ 1700 bars } if
+      depth base - :size 0 size 1 - { i | sessionRoots size 17 + i - :@ } for
+    } if
+  } :line
+  { handler let
+    { | rx tx n handler () :result 1 } :run
+    { | rx linePlan 1 @ publishLine } :publish |
+    { input output count |
+      input :rx output :tx count :n arenaLeft :free
+      0 linePlan 0 :@
+      run runTurn () ! &stopCopy if
+      linePlan 0 @ linePlan 2 @ & publish if result
+    }
+  } :wrap |
+  { | line recordSession wrap () } consoleFlags 5 :@
+  { a b c | a b c line () 64 } wrap ()
+} () :directLine
+{ rx tx n | rx tx n directLine () drop } ::consoleLine
 &consoleLine consoleFlags 0 :@
+&consoleLine consoleFlags 4 :@

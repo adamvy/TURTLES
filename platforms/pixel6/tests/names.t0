@@ -1,0 +1,31 @@
+// Exact bindings take priority over spelling. A later binding affects new bodies.
+7 '42 const { | 42 } ::digits  digits 7 = &
+{ | later } ::deferred
+{ | 45 } ::later deferred 45 = &
+{ | 1 } ::old { | old } ::early &old :saved { | 2 } ::old
+early 1 = & saved () 1 = & old 2 = &
+{ :out arg let arg :n | { | n++ { | n-- n out<- } () } () 0 } ::outerName
+{ | 14 :localGlobal } ::publishName
+{ | localGlobal } ::loadName
+publishName loadName 14 = &
+{ | foo: 'foo =$ 'Ω Ω: =$ & -9223372036854775808 0 < & 9 outerName 9 = & } ::spellings
+spellings & &spellings compileTree spellings &
+&deferred compileTree { | 46 } ::later deferred 46 = &
+{ msg | msg 'answer =$ { | { self | 21 2 * } } if } :obj
+{ | obj .answer } ::sendName
+sendName 6 7 * = & &sendName compileTree sendName 6 7 * = &
+{ | " 5 :evalName" eval evalName } ::reenter
+reenter 5 = & &reenter compileTree reenter 5 = &
+
+// Verify pair shape and identity, including the expansion when () is shadowed.
+&early ops len 2 = & &early handler callOp = & &early ops 1 @ fetch64 saved = &
+&digits handler literalOp = & &digits ops 1 @ 7 = &
+{ () | old } ::shadowCall
+&shadowCall ops len 4 = & &shadowCall ops 1 @ fetch64 &old = &
+9 shadowCall 9 = swap dup type Block = swap &old = & & &
+&shadowCall compileTree 8 shadowCall 8 = swap &old = & &
+{ | 8 } ::eighth &eighth 'indirect bindAction indirect 8 = &
+" aΩb" 3 1 slice$ 'Ω =$ & " xy" -3 10 slice$ 'xy =$ &
+{ | 0 :a } :noPublish
+{ | { | 8 } ::scratchOnly } :noAction
+128 8 vector noPublish withScratch ! & 128 8 vector noAction withScratch ! &

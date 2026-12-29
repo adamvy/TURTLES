@@ -1,0 +1,22 @@
+// GS101 chip revision, binding properties and firmware flags. No serial or lot ID.
+10 8 vector :audioOptions
+1 4 vector :aocDemandBank
+{ b p i | p i @ { | b p i @ numAt } { | 0 } ifelse } ::soundOptional
+{ b p let p 1 @ :c p 2 @ :r |
+  b c " google,gs101-chipid" textAt {
+    | b r 268435456 53248 regionUSB audioOptions 0 :@
+  } if
+  b c " google,gs101-gsa-v1" textAt {
+    | p len 93 = p 22 @ p 23 @ | p 24 @ | p 27 @ | p 46 @ | ! & audioOptions 1 :@
+  } if
+  b c " google,aoc" textAt {
+    | b p 89 @ numAt audioOptions 2 :@ b p 90 soundOptional audioOptions 3 :@
+    b p 91 soundOptional audioOptions 4 :@ b p 92 soundOptional audioOptions 5 :@
+    p len 93 = audioOptions 6 :@
+    b r sizeAt 48 = b p 39 @ sizeAt 16 >= & {
+      | b p 39 @ 8 + 7 bytes$ " aoc_req" =$ b p 39 @ 15 + @ 0 = &
+      b r 12 + wideBE 391970816 = & b r 20 + cellBE 4096 = &
+      aocDemandBank 0 :@
+    } if
+  } if
+} ::soundFlags

@@ -16,6 +16,7 @@ if [ -n "${T0_ASSET:-}" ]; then
 else
 "$lld" -flavor gnu --image-base=0 -Ttext=0 --oformat=binary out/entry.o -o out/Image
 fi
+if [ "${T0_PIPE_TEST:-0}" = 1 ]; then exit 0; fi
 python3 pack.py
 if [ "${PACK_ONLY:-0}" = 1 ]; then exit 0; fi
 clang -target aarch64-none-elf -c tests/enter.S -o out/fw.o

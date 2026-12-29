@@ -1,0 +1,39 @@
+// Run after tests/console.t0. labTimes was compiled against version 1
+// of labN. The newer labNext calls labTimes through its permanent getter.
+{ :fail let sessionRoots :before before 1 @ :fn 0 :retired 0 :fill fn entry :code fn source :literal
+    before 3 @ :next |
+  fn compiled? ! next type Block != | { | 0 fail<- } if
+  " 14" prompt 0 expect ! { | 0 fail<- } if
+  sessionRoots 1 @ :fn
+  " labLost" " error unknown word" nl +$ prompt +$ 1 expect
+  sessionHeap .active :retired
+  " labTimes :labValue" prompt 0 expect &
+  sessionRoots before = & sessionRoots 1 @ fn != &
+  retired sessionHeap .active = { | 0 fail<- } if
+  retired spaceUsed ! &
+  2 retired len 1 - { i | -1 retired i :@ } for
+  " labValue print" " 42" nl +$ prompt +$ 0 expect &
+  " 8 labNext print" " 25" nl +$ prompt +$ 0 expect &
+  " 12" prompt 0 expect & " :labFromStack" prompt 0 expect &
+  " labFromStack print" " 12" nl +$ prompt +$ 0 expect &
+  " 1 2" prompt 0 expect & " + print" " 3" nl +$ prompt +$ 0 expect &
+  " 9 meter" " meter expects 0..8" nl +$ prompt +$ 2 expect &
+  " print" " 9" nl +$ prompt +$ 0 expect &
+  // With ample headroom a plain call does not flip. With less than 64 KiB
+  // left, collect before the next command enters the heap.
+  sessionHeap .active :retired
+  " 14 labTimes print" " 42" nl +$ prompt +$ 0 expect &
+  retired sessionHeap .active = &
+  retired { | arenaLeft 8 / 320 - 8 vector len 0 > } withArena &
+  retired spaceFree 4096 < &
+  " 14 labTimes print" " 42" nl +$ prompt +$ 0 expect &
+  retired sessionHeap .active != &
+  // Even a completely full heap can collect before entering the event.
+  sessionHeap .active :retired
+  { | arenaLeft 8 / 3 - 8 vector len 0 > } :fill
+  retired fill withArena &
+  " 14 labTimes print" " 42" nl +$ prompt +$ 0 expect & retired sessionHeap .active != &
+  " 14 labTimes print" " 42" nl +$ prompt +$ 0 expect &
+  sessionRoots 1 @ entry code = & sessionRoots 1 @ source literal =$ &
+} ::sessionCheck
+sessionCheck &

@@ -1,0 +1,118 @@
+// Optional AArch64 compiler. A block's definition begins with its ops array.
+{ fn | fn fetch64 } ::ops
+{ fn | fn ops 16 + fetch64 } ::firstOp
+{ fn | fn ops 0 @ } ::handler
+{ fn | fn ops 24 + fetch64 } ::arity
+{ fn | fn ops 32 + fetch64 } ::entry
+{ | } entry :interpretEntry
+{ fn | fn entry interpretEntry != } ::compiled?
+
+// Tiny open-addressed dictionaries. Keys are aligned addresses. A missing
+// array cell reads as zero, so only hash collisions need another probe.
+{ table key let key 4 / 127 mod 2 * :i |
+  { | table i @ dup key != & } { | i 2 + :i } while i
+} ::compilerSlot
+{ key value table let table key compilerSlot :i |
+  key table i :@ value table i 1 + :@
+} ::register
+{ table key fallback | table table key compilerSlot 1 + @ fallback | } ::resolve
+
+1 1 vector :extended
+[ ] :emitters
+[ ] :recipes
+{ sample emitter | 1 extended 0 :@ sample handler [ emitter ] emitters register } ::onOp
+{ sample pops pushes emitter |
+  1 extended 0 :@ sample handler [ emitter pops pushes ] emitters register
+} ::inlineOp
+
+// x19 = pairs, x20 = definition, x21 = resume cell, x25 = lexical frame,
+// x26 = pending return flag, x27 = return address. x16 and x22 stay live.
+{ rd n |
+  3531603968 n 65536 mod 32 * + rd +           // movz rd,low
+  4070572032 n 65536 / 32 * + rd +             // movk rd,high,lsl #16
+} ::load32
+{ |
+  2432712770                                      // add x2,x2,#16
+  3 frameEntry load32
+  3592355936 2854093819 4181723795                // br x3; mov x27,x30; ldr x19,[x20,#16]
+} ::beginBody
+{ | 2853897214 3596551104 } ::endBody             // mov x30,x27; ret
+// A guard always skips exactly two instructions. Before entering a
+// frame, restore the closure from x9 and branch to the slow entry in x8.
+{ pc | pc -1 = { | 2852717536 3592356096 } { | 3531603989 pc 32 * + 3596551008 } ifelse } ::resumeAt
+{ | 4181721920 3019898944 3596551008 } ::checkReturn // ldr x0,[x26]; cbz x0,.+8; ret x27
+
+// Any ordinary instruction can run through its existing handler.
+{ pc |
+  4181721697 pc 1024 * +                          // ldr x1,[x19]
+  4181722720 pc 1024 * +                          // ldr x0,[x19,#8]
+} ::loadHandler
+{ body pc | pc loadHandler 3594453024 checkReturn } ::viaHandler
+// A recipe can continue after viaHandler. Only the default emitter knows
+// that the final handler returns directly to the shared frame epilogue.
+[ { body pc |
+  pc loadHandler pc 2 + body len =
+  { | 2853897214 3592355872 } { | 3594453024 checkReturn } ifelse // mov x30,x27; br x1
+} ] :defaultOp
+{ body pc | emitters body pc @ defaultOp resolve } ::emitterFor
+
+// A reduced operation can skip a push or call which would have overflowed.
+// In the final 16 cells, let the interpreter do the exact checks.
+{ pc | 1 stackLimit 256 - load32 3942712031 1409286243 pc resumeAt } ::checkStack
+// Load a live dependency and resume at the original instruction on change.
+{ pc expected | 2 expected load32 3942776863 1409286240 pc resumeAt } ::guardEqual
+{ pc address | 1 address load32 4181721120 pc address fetch64 guardEqual } ::guardCell
+{ pc def | pc def guardCell pc def 32 + guardCell } ::guardDef
+{ ty | ty Integer != ty & } ::rawTag
+{ pc fn |
+  pc checkStack
+  4181722720 pc 1024 * + 4181721088 4181721088   // live cell -> closure -> definition
+  pc fn ops guardEqual pc fn ops guardDef
+} ::guardCall
+{ pc ty offset method |
+  pc ty guardCell pc ty ops guardDef
+  1 ty load32 4181722144 4181721088 offset 8 / 1024 * + 4181721088
+  pc method guardEqual pc method guardDef
+} ::guardMethod
+{ | 2839492304 2432713430 } ::spill // save the current payload and type
+{ pc low high |
+  12 stackAddress low 16 * + load32 3406561995 // sub x11,x22,x12
+  12 stackLimit stackAddress - high low + 16 * - load32
+  3943432575 1409286249 pc resumeAt             // cmp x11,x12; b.ls .+12
+} ::checkRoom
+// One unsigned depth check for a run with known stack effects. Exit
+// before the run if a pop would underflow or a push would overflow.
+{ body start let start :end 0 :low 0 :high 0 :d 0 :op |
+  { | end body len < { | body end emitterFor :op op len 3 = } && } {
+    | d op 1 @ - :d
+    0 d - low > { | 0 d - :low } if
+    d op 2 @ + :d
+    d high > { | d :high } if end 2 + :end
+  } while
+  end start != { | start low high checkRoom } if end
+} ::checkRun
+{ | 42 } 0 1 { body pc |
+  spill 4181722736 pc 1024 * + 3531603981         // ldr x16,[x19,#literal]; Integer
+} inlineOp
+{ x | x } 0 1 { body pc let body pc 1 + @ :arg arg 4294967296 mod :slot arg 4294967296 / :hops |
+  slot 1 < slot 32 > | hops 16 > | { | body pc viaHandler } {
+    | 2853766114                                 // mov x2,x25
+    1 hops { i | 4181721154 3036676194 pc resumeAt } for
+    spill 2839589968 slot 1 - 65536 * +               // ldp x16,x13,[x2,#slot*16-8]
+  } ifelse
+} inlineOp
+{ | 3506455254 4166976192 3531603981 } ::popLeft  // consume one cell; result is Integer
+[ ] :binaryOps
+{ sample code |
+  sample handler code binaryOps register
+  sample 2 1 { body pc | popLeft code } inlineOp
+} ::binaryOp
+{ | + } 2333081616 binaryOp                       // add x16,x0,x16
+{ | - } 3406823440 binaryOp
+{ | * } 2601548816 binaryOp
+{ | bitXor } 3390046224 binaryOp
+{ | bitAnd } 2316304400 binaryOp
+{ pc | 3036676208 pc resumeAt popLeft } ::dividend // preserve operands on /0
+{ | / } 2 1 { body pc | pc dividend 2597325840 } inlineOp
+{ | mod } 2 1 { body pc | pc dividend 2597325825 2601549872 } inlineOp
+0 extended 0 :@

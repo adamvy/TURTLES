@@ -1,0 +1,26 @@
+// Model the 4096-frame channel, including counter wrap in the lead-in.
+{ |
+  0 5 { i | 0 firstState i :@ } for
+  4294965248 testHeader 19 :@ 4294965248 testHeader 20 :@
+  0 testHeader 21 :@ 0 testHeader 22 :@
+  testHeader testRing playhead 0 cueScore
+} ::primeTest
+{ bytes us |
+  bytes 2048 - 4294967295 bitAnd testHeader 20 :@
+  testHeader testRing playhead us songStep
+} ::testStep
+&soundWrite compileTree
+1 8 vector :cueOK 1 cueOK 0 :@
+0 14 0 { i |
+  0 gate 2 :@ cueOK 0 @ primeTest &
+  i 0 = { | 9600 50000 testStep -9 = & } if
+  i 1 = { | 0 500000 testStep -8 = & } if
+  i 2 >= {
+    | 3200 16667 testStep 1 = & muted ! &
+    i 2 = { | 3000 17000 testStep -8 = & } if
+    i 3 = { | 12800 66667 testStep -8 = & } if
+    i 4 >= { | i 3 - gate 2 :@ 9600 50000 testStep -5 = & } if
+  } if
+  muted & cueOK 0 :@
+} runFrames
+cueOK 0 @ & 0 gate 2 :@ 1 gate 3 :@

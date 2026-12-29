@@ -1,0 +1,25 @@
+// Boot description only. Do not map a carveout or contact a firmware service.
+8 4 vector :audioDT
+{ b d name p live let p 1 @ :c p 2 @ :r |
+  d 2 = live & {
+    | b c " google,aoc" textAt {
+      | 1 audioDT 0 :@
+      b p 82 @ " true" textAt audioDT 1 :@
+      b p 83 @ numAt audioDT 2 :@
+      b p 84 @ numAt audioDT 3 :@
+    } if
+    b c " google,gs101-gsa-v1" textAt { | b p 14 @ numAt audioDT 4 :@ } if
+    b c " android,trusty-smc-v1" textAt { | 1 audioDT 5 :@ } if
+  } if
+  d 3 = name " aoc@94000000" =$ & live & {
+    | b p 14 @ numAt audioDT 6 :@
+    b r sizeAt 12 = b r wideBE 2483027968 = & b r 8 + cellBE 50331648 = &
+    b p 85 @ sizeAt 0 = & audioDT 7 :@
+  } if
+} ::audioNode
+{ |
+  audioDT 0 @ audioDT 1 @ 2 * +
+  audioDT 2 @ 0 > audioDT 2 @ audioDT 6 @ = & 4 * +
+  audioDT 3 @ 0 > audioDT 3 @ audioDT 4 @ = & 8 * +
+  audioDT 5 @ 16 * + audioDT 7 @ 32 * +
+} ::audioProfile

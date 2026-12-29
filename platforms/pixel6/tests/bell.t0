@@ -1,0 +1,13 @@
+{ let 1 4 vector :bell |
+  bell -1 signalPlayback ! bell 16 signalPlayback ! & bell 0 @ 0 = &
+  bell 0 signalPlayback & bell 0 @ 1 = & bell 15 signalPlayback & bell 0 @ 32768 = &
+  bellReady ! &
+} () &
+{ let 23 4 vector :header 128 1 vector :q |
+  64 header 10 :@ 2 header 11 :@ 2 header 12 :@ 1 header 13 :@
+  4 q 64 :@ 206 q 76 :@ header q inspectResponse
+  responseInfo 0 @ 4 = responseInfo 4 @ 0 = &
+  8 q 64 :@ 8 q 74 :@ 13 q 73 :@ 255 q 79 :@ header q inspectResponse
+  responseInfo 0 @ 8 = & responseInfo 2 @ 13 = & responseInfo 3 @ 8 = &
+  responseInfo 4 @ 206 = & responseInfo 5 @ 65280 = &
+} () &

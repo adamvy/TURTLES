@@ -1,0 +1,23 @@
+// Oriole signed image only. Normal GSA mailbox 90, four arguments and no reply payload.
+// The body is unavailable to T0 as soon as the command is submitted.
+9 8 vector :authLog
+{ :stop bank header |
+  bank elementBytes 4 != bank len 48 != | header elementBytes 4 != |
+  header len 1024 != | header address imageBase 380928 + != |
+  header 345 @ 2483027968 != | header 346 @ 20971520 != | { | 0 stop<- } if
+  bank 40 reg32 bank 44 reg32 | bank 76 reg32 | { | 0 stop<- } if
+  90 bank 32 :@ 4 bank 33 :@ header address bank 34 :@ 0 bank 35 :@
+  2483027968 bank 36 :@ 0 bank 37 :@ fence 1
+} ::loadPacket
+{ bank |
+  bank 128 reg32 authLog 4 :@ bank 132 reg32 authLog 5 :@ bank 136 reg32 authLog 6 :@
+  authLog 4 @ 2147483738 = authLog 5 @ 0 = & authLog 6 @ 0 = &
+} ::loadReply
+{ :stop bank nap let 0 :ok |
+  0 500 { i |
+    bank 48 reg32 1 bitAnd {
+      | fence bank loadReply :ok 1 bank 9 :@ fence ok stop<-
+    } if
+    i 500 < { | nap () ! { | 0 stop<- } if } if
+  } for 0
+} ::awaitLoad

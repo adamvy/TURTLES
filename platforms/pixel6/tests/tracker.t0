@@ -1,0 +1,13 @@
+[ [ 1100 3300 5544 1 ] [ 0 0 0 0 ] ] :notes
+800 4 vector :golden
+notes 3 golden track &
+notes -1 pcmBlock track ! & notes 30 pcmBlock track ! &
+notes 0 799 4 vector track ! &
+preludeFor compile drop &track compileTree
+arenaLeft :beforeRow
+notes 3 pcmBlock track &
+beforeRow arenaLeft - :rowBytes
+0 799 { i | golden i @ pcmBlock i @ = & } for
+pcmBlock 13 @ 0 != &
+notes 29 pcmBlock track &
+0 799 { i | pcmBlock i @ 0 = & } for

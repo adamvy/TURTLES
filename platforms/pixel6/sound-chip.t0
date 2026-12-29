@@ -1,0 +1,11 @@
+{ :stop product rev let product 4096 / 4096 * :id |
+  id 159666176 != { | 0 stop<- } if
+  id audioOptions 7 :@ product 256 mod audioOptions 8 :@
+  product 16 mod 16 * rev 65536 / 16 mod + audioOptions 9 :@ 1
+} ::soundRevision
+{ :stop let 0 4 vector :major 0 4 vector :minor |
+  audioProfile 63 != audioRoutes 127 != | audioOptions 0 @ ! |
+  audioOptions 7 @ | { | 0 stop<- } if
+  268435456 1 4 major view 268435472 1 4 minor view & ! { | 0 stop<- } if
+  major 0 reg32 minor 0 reg32 soundRevision
+} ::readSoundRevision

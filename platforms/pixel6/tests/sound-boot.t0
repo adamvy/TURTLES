@@ -1,0 +1,13 @@
+0 1 vector :blob
+handoff & imageBytes 27745984 = & pageBase imageBase imageBytes + > &
+blob bootAsset & blob soundImage &
+&soundImage compileTree blob soundImage &
+4096 1 vector soundImage ! & 151 4 vector soundImage ! &
+[ 131842 65536 0 2483027968 50331648 2596274176 4194304
+  2596257792 16384 2596192256 65536 0 0 0 0 42 1 2 3 0 4 5 ] :fixtureParams
+69 4 vector :parameters
+fixtureParams parameters soundParams & &soundParams compileTree
+fixtureParams parameters soundParams & parameters 0 @ 168614522 = &
+parameters 2 @ 276 = & parameters 24 @ 4108 = & parameters 26 @ 2596257792 = &
+parameters 66 @ 4119 = & parameters 68 @ 5 = &
+0 fixtureParams 3 :@ fixtureParams parameters soundParams ! &

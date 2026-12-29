@@ -1,0 +1,37 @@
+// Stop if either checksum, the assigned channel, or the quiet state differs.
+{ right guard let 0 :sum 1 :ok |
+  right 54525952 1 burstBegin
+  0 2044 0 { i |
+    i 64 mod 0 = ok & { | guard () :ok } if
+    ok { | sum 65599 * right 1 0 burstWord 16777215 bitAnd + 4294967295 bitAnd :sum } if
+  } runFrames right burstEnd ok sum tuningChecks right @ = &
+} ::checkTuning
+{ :fail right dst let 0 :rc |
+  right ampIdentify :rc rc 1 != { | rc fail<- } if
+  right ampTrim :rc rc 1 != { | rc fail<- } if
+  right protection consoleFlags 1 @ preloadDSP :rc rc 1 != { | rc fail<- } if
+  right consoleFlags 1 @ checkTuning ! { | 52 fail<- } if
+  right 8216 49 0 chipField right 24576 16376 9848 chipField & ! { | 51 fail<- } if
+  right quietCodec right 8212 ampRead 1 bitAnd 0 = & ! { | 53 fail<- } if
+  right startHalo :rc
+  10000 settle ! { | 54 :rc } if
+  right dst stateCheck
+  dst 0 @ dst 1 @ | { | 55 :rc } if
+  rc 1 = { | right 1 haloMessage ! { | 56 :rc } if } if
+  rc 30 != { | right stopHalo } if
+  rc
+} ::diagnoseChip
+{ :stop h pcm toggle poll let 0 :t |
+  ampBanks ! arenaLeft 850000 < | { | 0 stop<- } if
+  ampIdle ! imageBytes 27787676 != | { | 0 stop<- } if
+  imageBase 27745984 + 41692 1 protection view ! { | 0 stop<- } if
+  ticks :t
+  ampSelects {
+    | 0 beforeSignal diagnoseChip performance 0 :@
+    1 afterSignal diagnoseChip performance 1 :@
+    0 quietCodec performance 2 :@ 1 quietCodec performance 3 :@
+  } if
+  ampRelease performance 4 :@
+  ticks t - 1000000 * tickRate / performance 5 :@
+  1
+} ::dualTest

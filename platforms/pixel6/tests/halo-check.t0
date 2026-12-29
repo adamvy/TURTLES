@@ -1,0 +1,5 @@
+protection bootAsset &
+0 protection { | 1 } preloadDSP 1 = & preload 1 @ 8262 = &
+0 preload 1 :@ 1 protection { | 1 } preloadDSP 1 = & preload 1 @ 8256 = &
+0 preload 1 :@ 0 protection { | 0 } preloadDSP 20 = & preload 1 @ 0 = &
+pipeState 2 @ 0 = &

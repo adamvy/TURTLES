@@ -1,0 +1,26 @@
+// Only exact dictionary misses arrive here. Return one handler/operand pair.
+// Spans use byte offsets. Reuse the original word for a late lookup.
+{ literal define function method late
+  let 38 charCode :amp 0 :s 0 :n 0 :first 0 :ignore
+    // Release the token before allocating its slice. Every branch is a tail call.
+    { | s 0 :s } :take
+    { | method take () 1 n slice$ } :send
+    { | function take () 2 n slice$ } :bindCall
+    { | define take () 1 n slice$ } :bindValue
+    { | s 1 nextRune :ignore 58 = bindCall bindValue ifelse } :bind
+    { | literal take () 0 n 1 - slice$ } :suffix
+    { | literal take () 1 n slice$ } :quoted
+    { | late take () } :dynamic
+    { | first 39 = quoted dynamic ifelse } :name
+    { | literal take () parseInt } :number
+    { | first 48 >= first 57 <= & first 45 = n 1 > & | number name ifelse } :atom
+    { | s n 1 - nextRune :ignore 58 = suffix atom ifelse } :plain
+    { | first 58 = bind plain ifelse } :other
+  |
+    // ::name publishes both spellings, capturing exactly the same value.
+    { value name | value name bindAction value amp name +$ const }
+    { word |
+      word :s word len :n word 0 nextRune :ignore :first
+      first 46 = send other ifelse
+    }
+} ()

@@ -1,0 +1,23 @@
+// Existing Oriole T0 first-light trigger. Keep the inherited plane and mode.
+0 8 vector :movie 0 4 vector :panelBanks 0 4 vector :panelTrig
+2 4 vector :panelCheck
+{ :bad let 0 :v |
+  1 panelCheck 0 :@ movie len { | 0 bad<- } if
+  rdma 277 4 panelBanks view decon 48 + 1 4 panelTrig view & ! { | 0 bad<- } if
+  2 panelCheck 0 :@ panelTrig 0 sample panelCheck 1 :@
+  panelBanks 0 planeOK ! { | 0 bad<- } if
+  3 panelCheck 0 :@ panelBanks 256 planeOK ! { | 0 bad<- } if
+  4 panelCheck 0 :@ panelBanks panelTrig ready :v
+  v ! v panelCheck 1 @ != | { | 0 bad<- } if
+  5 panelCheck 0 :@ scanBytes 2073600 6220800 fits ! { | 0 bad<- } if
+  scan 2073600 + 777600 8 movie view
+} ::attachPanel
+{ :stop |
+  movie present4 ! { | 0 stop<- } if
+  panelCheck 0 @ 5 = {
+    | panelBanks panelTrig ready panelCheck 1 @ != { | 0 stop<- } if
+    panelCheck 1 @ 12385 != { | 12385 panelTrig 0 :@ fence } if
+    panelTrig 0 sample 12385 != { | 0 stop<- } if
+    6 panelCheck 0 :@
+  } if 1
+} ::publishFrame

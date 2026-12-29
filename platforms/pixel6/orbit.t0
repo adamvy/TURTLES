@@ -1,0 +1,20 @@
+// Build both halves from Afterglow's exact integer sine table. Keep
+// signed offsets in ordinary 64-bit vectors. Only tilt varies with time.
+2624 8 vector :ringX 2624 8 vector :ringY
+0 64 0 { n let n 32 mod 62 + :w n 32 / 256 * :side n 41 * :p |
+  0 40 { k let k 256 * 40 / side + :a |
+    a cs w * 1024 / ringX p :@ a sn w * 5120 / ringY p :@ p++
+  } for
+} runFrames
+{ cx cy t side let t 17 wave 37 + :angle 0 :x 0 :y 0 :u 0 :v 0 :s 0 :c |
+  0 31 { j let side 256 / 32 * j + 41 * :p |
+    j 17 < j 20 > | j 26 != & j 28 != & {
+      | rings j @ :c
+      0 40 { k |
+        ringX p @ :s cx s + :x cy ringY p @ + s angle * 100 / - :y p++
+        k 0 > { | u v x y c line u v 1 + x y 1 + c line } if
+        x :u y :v
+      } for
+    } if
+  } for
+} ::orbit

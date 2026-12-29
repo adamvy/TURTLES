@@ -1,33 +1,34 @@
 // Both UARTs share these guest-privileged words. No verifier or sandbox.
 // Materialize the original UTF-8 source only on request.
 prim_source:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     ldr x0, [x0]
     ldp x0, x1, [x0, #-16]
     bl string_new
-    ldp x29, x30, [sp], #16
-    b value_push
+    resume x29, x30
+    b push_string
 
 prim_frame_entry:
     adr x0, enter_frame
     b value_push
 
 prim_fetch64:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     ldr x0, [x0]
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     b value_push
 
 // codeArray closure install. Publish after both cache maintenance passes.
 prim_install:
-    stp x19, x20, [sp, #-32]!
-    stp x21, x30, [sp, #16]
+    cbnz x24, scratch_abort
+    keep x19, x20, x21, x30
     bl prim_binary
     mov x19, x1
     ldr x9, [x0, #8]
     tbnz x9, #63, native_invalid
+    tbnz x9, #62, native_invalid
     ldr x20, [x0]
     cbz x20, native_invalid
     cmp x20, #65536
@@ -35,7 +36,9 @@ prim_install:
     ldr x21, [x0, #16]
     mov x9, #0
 native_check:
-    ldr x10, [x21, x9, lsl #3]
+    add x10, x21, x9, lsl #4
+    ldp x10, x11, [x10]
+    cbnz x11, native_invalid
     lsr x11, x10, #32
     cbnz x11, native_invalid
     add x9, x9, #1
@@ -50,7 +53,7 @@ native_check:
     mov x2, x0
     mov x9, x2
 native_copy:
-    ldr x10, [x21], #8
+    ldr x10, [x21], #16
     str w10, [x9]
     .word 0xd50b7b29   // dc cvau, x9
     add x9, x9, #4
@@ -68,8 +71,7 @@ native_sync:
     isb
     ldr x0, [x19]
     str x2, [x0, #32]
-    ldp x21, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x21, x30
     ret
 native_invalid:
     adr x0, native_error

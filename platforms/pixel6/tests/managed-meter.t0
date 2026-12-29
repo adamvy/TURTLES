@@ -1,0 +1,6 @@
+imageBase 268435456 + 1296000 8 idlePanel view &
+" 2 meter" prompt 0 expect &
+idlePanel 918130 @ mint = & idlePanel 918202 @ gold = &
+" 8 meter" prompt 0 expect &
+idlePanel 918202 @ mint = &
+idlePanel 540 130 1800 60 12 4294967295 pair 4294901760 pair 4278190335 pair armTerminal &

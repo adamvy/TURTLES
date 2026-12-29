@@ -1,0 +1,14 @@
+2 4 vector :pairReg
+{ right reg value | reg pairReg 0 :@ value pairReg 1 :@ } ::haloPut
+{ :return right reg |
+  reg 41943040 < reg 41943132 >= | reg 45879296 != & { | pairReg 0 @ reg = { | pairReg 1 @ } { | -1 } ifelse return<- } if
+  reg switch 45879296 0 41943076 2 41943080 205 41943084 1913088 41943096 14 41943128 12508845
+    -1 end
+} ::haloGet
+5025 4 vector :pipeWords
+3 4 vector :pipeState
+{ right reg reading | 0 pipeState 0 :@ reading { | reg pipeState 1 @ != { | 1 pipeState 2 :@ } if } { | reg pipeState 1 :@ } ifelse } ::pipeBegin
+{ right reading v let pipeState 0 @ :i |
+  i 1 + pipeState 0 :@ reading { | pipeWords i @ } { | v pipeWords i :@ 0 } ifelse
+} ::pipeWord
+{ right | } ::pipeEnd

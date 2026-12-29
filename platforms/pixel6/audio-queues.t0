@@ -1,0 +1,66 @@
+// Trusty TIPC dev0, two 32-entry legacy split rings. 2 + 2 + 32 pages.
+// Allocate with the ordinary vector allocator, never use this span for a frame.
+37888 4 vector :queueStorage
+0 4 vector :queuePages
+12 8 vector :queueState
+{ p |
+  p 0 @ 1 = p 1 @ 1 = & p 4 @ 20 = & p 5 @ 3 = & p 6 @ 13 = &
+  p 8 @ ! & p 9 @ ! & p 10 @ 40 = & p 11 @ 512 = &
+  p 13 @ 4096 = & p 14 @ 32 = & p 15 @ 1 = &
+  p 18 @ 4096 = & p 19 @ 32 = & p 20 @ 2 = &
+  p 22 @ 4096 = & p 23 @ 4096 = &
+} ::ipcGeometry
+{ :stop call let queueStorage address 4095 + 4096 / 4096 * :base 0 :page 0 :n 0 :op 0 :rc |
+  base queueStorage address < base 147456 + queueStorage address 151552 + > |
+  base 147456 + 4294967296 > | queuePages len | { | 0 stop<- } if
+  base 36864 4 queuePages view ! { | 0 stop<- } if
+  1 34 { j |
+    j 3 < { | 2 } { | 1 } ifelse :n
+    n txPage 12 :@ base page 4096 * + txPage 16 :@ n txPage 18 :@ fence
+    j 8 * :op op call () :rc rc queueState 2 :@
+    rc { | 0 stop<- } if
+    j queueState 1 :@ page n + :page
+    j 3 < {
+      | op 5 + call () dirPage j 5 * 7 + :@
+      op 6 + call () dirPage j 5 * 11 + :@
+    } {
+      | j 3 - 4 * :rc
+      op 5 + call () queuePages rc :@ op 6 + call () queuePages rc 1 + :@
+      4096 queuePages rc 2 + :@ 2 queuePages rc 3 + :@
+    } ifelse
+  } for
+  0 15 { i | i 2 * 65537 * 65536 + queuePages i 129 + :@ } for
+  fence 2097152 queuePages 128 :@ 519 dirPage 11 :@ fence 1
+} ::postReceivers
+{ :stop q |
+  q elementBytes 4 != q len 36864 != | { | 0 stop<- } if
+  q 1024 @ 65536 / 1 != { | 0 stop<- } if fence
+  q 1025 @ 0 != q 1026 @ 24 != | { | 0 stop<- } if
+  q 4096 @ 53 = q 4097 @ 53 = & q 4098 @ ! &
+  q 4099 @ 8 = & q 4100 @ 1 = & q 4101 @ ! &
+} ::ipcOnline
+{ :stop call action let 0 :rc 0 :k |
+  queueState 0 @ { | 0 stop<- } if
+  1 queueState 0 :@ prepareDirectory ! { | 0 stop<- } if
+  0 call () :rc rc queueState 2 :@ rc { | 0 stop<- } if
+  2 queueState 0 :@ 1 call () :rc rc queueState 3 :@ fence
+  rc 128 != dirPage rc findIPC 5 != | dirPage ipcGeometry ! | { | 0 stop<- } if
+  3 queueState 0 :@
+  call postReceivers {
+    | 4 queueState 0 :@ 4 call () :rc rc queueState 4 :@ fence
+    rc { | 0 stop<- } if
+    5 queueState 0 :@
+    queuePages 1024 @ 65536 / queueState 5 :@ queuePages 1026 @ queueState 6 :@
+    queuePages ipcOnline queueState 7 :@
+    queueState 7 @ { | call action () queueState 11 :@ } if
+    2 call () :rc rc queueState 8 :@ rc { | 0 stop<- } if
+  } if
+  6 queueState 0 :@ queueState 1 @ :k
+  { | k 0 > } {
+    | k 8 * 3 + call () :rc rc queueState 9 :@ rc { | 0 stop<- } if
+    k 1 - :k k queueState 10 :@
+  } while
+  3 call () :rc rc queueState 9 :@ rc { | 0 stop<- } if
+  7 queueState 0 :@ queueState 7 @
+} ::ipcExchange
+{ call | call { f | 1 } ipcExchange } ::ipcSession

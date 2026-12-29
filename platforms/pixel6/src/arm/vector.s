@@ -17,21 +17,20 @@ vector_invalid:
     ret
 
 prim_vector:
-    stp x19, x20, [sp, #-32]!
-    str x30, [sp, #16]
+    keep x19, x20, x29, x30
     bl prim_binary
     bl vector_size
     cbz x1, full_array_bad_length
     mov x19, x0
     neg x20, x1
-    // Reuse array_new's zeroed arena backing, rounded to whole cells.
+    // Zero the exact backing rounded to whole words.
     add x0, x2, #7
     lsr x0, x0, #3
-    bl array_new
+    bl array_new_words
     stp x19, x20, [x0]
-    ldr x30, [sp, #16]
-    ldp x19, x20, [sp], #32
-    b value_push
+    adr x12, type_vector
+    resume x19, x20, x29, x30
+    b value_push_typed
 
 // array_get has already checked the unsigned index.
 vector_load:
@@ -81,28 +80,27 @@ store_word:
 
 // Resizable arrays have neither a fixed width tag nor a stable address.
 prim_address:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     ldp x1, x0, [x0, #8]
     cmp x1, #0
     csel x0, x0, xzr, lt
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     b value_push
 prim_element_bytes:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     ldr x1, [x0, #8]
     neg x0, x1
     cmp x1, #0
     csel x0, x0, xzr, lt
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     b value_push
 
 // base count width emptyVector view -> flag. Bind once, with no allocation.
 // The caller supplies a trusted memory extent. Reject malformed ranges.
 prim_view:
-    stp x19, x20, [sp, #-32]!
-    stp x21, x30, [sp, #16]
+    keep x19, x20, x21, x30
     bl value_pop
     mov x19, x0
     bl prim_binary
@@ -132,8 +130,7 @@ prim_view:
 view_bad:
     mov x0, #0
 view_done:
-    ldp x21, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x21, x30
     b value_push
 prim_boot_tree:
     adr x0, boot_tree

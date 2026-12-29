@@ -6,10 +6,10 @@ for algo in aes sha; do
 cat >>"$d/src/arm/primitives.s" <<ASM
 .align 3
 prim_try_${algo}_block:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl prim_binary
     bl try_${algo}_block
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     b value_push
 try_${algo}_block:
 ASM

@@ -1,0 +1,6 @@
+  rx 12 n bytes$ " .ready" =$ {
+    | clientReady ! { | tx 2 " unavailable" message done<- } if
+    soundReady :s
+    tx 0 s >$ " /" +$ loadStatus 1 @ >$ +$ " /" +$ loadStatus 2 @ >$ +$
+    " /" +$ loadStatus 3 @ >$ +$ " /" +$ imageBytes >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if

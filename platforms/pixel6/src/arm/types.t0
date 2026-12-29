@@ -1,0 +1,23 @@
+{ impl dest let 0 8 vector :body |
+  // Use the ordinary type check before publishing raw closure fields.
+  // Type implementations and all of their captures are stationary.
+  0 impl as drop 0 dest as drop
+  dest 2 8 body view ! { | haltVM } if
+  impl fetch64 body 0 :@ impl 8 + fetch64 body 1 :@
+} ::initType
+{ | haltVM } :unsupported
+{ a b self | a b + } :integerAdd
+{ | +$ } :joinStrings  { | + } :addOffset
+{ a b self | a b b type String = joinStrings addOffset ifelse } :stringAdd
+// Each type supplies both operations. Custom types can supply their own.
+{ value target self | value } :copyBits
+{ k | { value target self | value k target .owned } } ::moveWith
+{ add copy | { m | m switch$ 'add add 'copy copy unsupported end } } ::typeMethods
+integerAdd copyBits typeMethods Integer initType
+stringAdd 4 moveWith typeMethods String initType
+integerAdd 2 moveWith typeMethods Block initType
+integerAdd 5 moveWith typeMethods Array initType
+integerAdd 6 moveWith typeMethods Vector initType
+{ a b | a b a type .add } ::+
+// In typeMethods the add argument is the second slot, after copy.
+&+ Integer 24 binarySend

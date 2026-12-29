@@ -1,0 +1,95 @@
+// Vendor diagnostic list in cs35l41_dump_debug_info, no write or clear.
+[ 11268 11272 18436 18440 18496 65680 65684 65688 65692 ] :clockRegs
+9 4 vector :clockTrace
+{ right | 0 8 { i | right clockRegs i @ ampRead clockTrace i :@ } for } ::rateCheck
+// Stock TDM_0_RX. Four 32-bit slots at 48 kHz, DSP_A, normal polarity.
+// Read-modify-write only the codec setting. No global or amplifier enable.
+2 4 vector :pathStep
+{ right reg mask data let right reg ampRead :old |
+  reg pathStep 0 :@
+  right reg old old mask bitAnd - data + ampWrite right reg ampRead mask bitAnd data =
+} ::chipField
+// Oriole mixer_paths.xml, DAPM sources for DSP1, hardware mute.
+{ :fail right |
+  8212 pathStep 0 :@ right 8212 ampRead 1 bitAnd { | 0 fail<- } if
+  right 8216 ampRead 1 bitAnd pathStep 1 :@
+  right 8216 1 0 chipField ! { | 0 fail<- } if
+  right 24576 16376 9848 chipField ! { | 0 fail<- } if
+  right 18464 16191 right { | 1 } { | 256 } ifelse chipField ! { | 0 fail<- } if
+  right 19520 127 8 chipField ! { | 0 fail<- } if right 19524 127 8 chipField ! { | 0 fail<- } if
+  right 19528 127 24 chipField ! { | 0 fail<- } if right 19532 127 25 chipField ! { | 0 fail<- } if
+  right 19456 127 50 chipField ! { | 0 fail<- } if right 8216 14080 14080 chipField ! { | 0 fail<- } if
+  right 8216 ampRead 1 bitAnd 0 = right 8212 ampRead 1 bitAnd 0 = &
+} ::monitorPath
+{ :fail right |
+  right monitorPath ! { | 0 fail<- } if
+  right 8212 ampRead 1 bitAnd { | 0 fail<- } if
+  right 18440 4278191957 536870912 chipField ! { | 0 fail<- } if
+  right 18496 63 24 chipField ! { | 0 fail<- } if
+  // GLOBAL_FS comes from cs35l41_fs_rates, not the PLL selector.
+  right 11276 31 3 chipField ! { | 0 fail<- } if
+  right 11536 98320 ampWrite
+  right 11268 2048 2048 chipField ! { | 0 fail<- } if
+  right 11268 2016 1280 chipField ! { | 0 fail<- } if
+  right 11268 16 0 chipField ! { | 0 fail<- } if
+  right 11268 7 0 chipField ! { | 0 fail<- } if
+  right 11268 2048 0 chipField ! { | 0 fail<- } if
+  right 11268 16 16 chipField ! { | 0 fail<- } if
+  right 18432 196608 196608 chipField
+} ::tdmInput
+{ :done right |
+  1 10 { i |
+    1100 settle ! { | 47 done<- } if
+    right quietCodec ! { | 44 done<- } if
+    right 65560 ampRead 2 bitAnd performance 1 :@
+    right 65688 ampRead 2 bitAnd performance 2 :@
+    performance 1 @ performance 2 @ & { | 1 done<- } if
+  } for 45
+} ::checkLock
+{ :fail right let 0 :rc |
+  right ampIdentify :rc rc 1 != { | rc fail<- } if
+  right ampTrim :rc rc 1 != { | rc fail<- } if
+  right protection consoleFlags 1 @ preloadDSP :rc rc 1 != { | rc fail<- } if
+  right tdmInput ! { | 38 fail<- } if
+  right coilSetup { | 1 } { | 46 } ifelse
+} ::prepareSpeaker
+// Same order as cs35l41_dsp_power_ev before main_amp_event.
+// Only firmware status and heartbeat. Never emit trim or calibration values.
+[ 41943640 41943644 41943632 41943664 41943676 41944964 41944988 41944996 ] :statusWords
+8 4 vector :beforeSignal 8 4 vector :afterSignal
+{ right dst | 0 7 { i | right statusWords i @ ampRead dst i :@ } for } ::stateCheck
+{ :stop h pcm toggle poll let 4096 4 vector :zero 0 :rc 0 :on 0 :t |
+  ampBanks ! arenaLeft 650000 < | { | 0 stop<- } if
+  ampIdle ! imageBytes 27787676 != | { | 0 stop<- } if
+  imageBase 27745984 + 41692 1 protection view ! { | 0 stop<- } if
+  ticks :t
+  ampSelects {
+    | 1 prepareSpeaker :rc
+    rc 1 = {
+      | 39 :rc
+      h pcm zero soundWrite {
+        | 1 startHalo :rc
+        rc 1 = { | 1 2 haloMessage ! { | 33 :rc } if } if
+        1 beforeSignal stateCheck
+        rc 1 = beforeSignal 6 @ 48000 != & { | 57 :rc } if
+        rc 1 = {
+          | 1 clockPower :rc rc 1 = {
+            | 1 toggle () :on on { | 1 checkLock :rc } { | 48 :rc } ifelse
+            rc 1 = { | 1 checkProtection :rc } if
+          } if
+        } if
+        1 afterSignal stateCheck 1 rateCheck
+        rc 30 != {
+          | chipState 1 @ 2 = { | 1 1 haloMessage ! { | 37 :rc } if } if
+          1 stopHalo
+        } if
+        1 clockOff chipState 3 :@
+      } if
+    } if
+  } if
+  ampRelease ! { | 40 :rc } if
+  rc 38 = { | pathStep 0 @ performance 1 :@ } if pathStep 1 @ streamLog 7 :@
+  rc performance 0 :@ chipState 4 @ performance 3 :@ chipState 5 @ performance 4 :@
+  ticks t - 1000000 * tickRate / performance 5 :@
+  on { | 0 toggle () } { | 0 } ifelse
+} ::mutedCheck

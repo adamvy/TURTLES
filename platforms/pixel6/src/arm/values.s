@@ -3,15 +3,14 @@
 // x0 bytes,x1 byte count -> copied string. Embedded zero bytes are valid.
 string_from_utf8:
 string_new:
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
+    keep x19, x20, x29, x30
     mov x19, x0
     mov x20, x1
     mov x2, #0x10000000
     cmp x1, x2
-    b.hs fatal_heap
+    b.hs fatal_arena
     add x0, x1, #9
-    bl heap_alloc
+    bl arena_object
     str x20, [x0]
     add x1, x0, #8
 full_str_copy:
@@ -24,8 +23,7 @@ full_str_copy:
     b full_str_copy
 full_str_end:
     strb wzr, [x1]
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x29, x30
     ret
 string_equal:
     cmp x0, x1
@@ -82,17 +80,16 @@ full_str_compare_greater:
     mov x0, #1
     ret
 string_concat:
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
+    keep x19, x20, x29, x30
     mov x19, x0
     mov x20, x1
     ldr x0, [x19]
     ldr x1, [x20]
     adds x0, x0, x1
-    b.cs fatal_heap
+    b.cs fatal_arena
     adds x0, x0, #9
-    b.cs fatal_heap
-    bl heap_alloc
+    b.cs fatal_arena
+    bl arena_object
     ldr x2, [x19]
     ldr x3, [x20]
     add x1, x2, x3
@@ -118,8 +115,7 @@ full_concat_second:
     b full_concat_second
 full_concat_end:
     strb wzr, [x1]
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x29, x30
     ret
 
 // x0 pointer < x1 end -> x0 scalar, x1 next pointer. Clobbers x2..x8.
@@ -191,8 +187,7 @@ full_decode_invalid:
 
 // x0 pointer,x1 end -> count. Preserves x19..x28, like all string helpers.
 utf8_count:
-    stp x19, x20, [sp, #-32]!
-    stp x21, x30, [sp, #16]
+    keep x19, x20, x21, x30
     mov x19, x0
     mov x20, x1
     mov x21, #0
@@ -207,8 +202,7 @@ full_count_next:
     b full_count_next
 full_count_done:
     mov x0, x21
-    ldp x21, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x21, x30
     ret
 string_point_length:
     ldr x1, [x0]
@@ -218,7 +212,7 @@ string_point_length:
 
 // x0 scalar -> UTF8 string. Invalid scalar values become U+FFFD.
 string_from_codepoint:
-    stp x29, x30, [sp, #-32]!
+    keep x29, x30
     cmp x0, #0
     b.lt full_codepoint_invalid
     mov x1, #0x110000
@@ -233,7 +227,7 @@ string_from_codepoint:
 full_codepoint_invalid:
     mov x0, #0xfffd
 full_codepoint_valid:
-    add x3, sp, #16
+    add x3, x18, #16
     mov x1, #1
     cmp x0, #128
     b.lo full_codepoint_last
@@ -276,13 +270,12 @@ full_codepoint_store_two:
     orr x0, x0, #128
 full_codepoint_last:
     strb w0, [x3]
-    add x0, sp, #16
+    add x0, x18, #16
     bl string_new
-    ldp x29, x30, [sp], #32
+    resume x29, x30
     ret
 print_string:
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
+    keep x19, x20, x29, x30
     ldr x20, [x0]
     add x19, x0, #8
 full_print_string_next:
@@ -293,8 +286,7 @@ full_print_string_next:
     sub x20, x20, #1
     b full_print_string_next
 full_print_string_done:
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x29, x30
     ret
 
 // Control flow and equality interpret raw words without a type tag.
@@ -307,33 +299,35 @@ value_equal:
     cset x0, eq
     ret
 
-// Arrays: u64 length, u64 capacity, pointer to raw word storage. No properties.
-// x0 length -> x0 array; all elements start at zero.
+// Arrays hold pairs. Definitions (capacity bit 62) hold raw instruction words.
+// Count elements in the header, words in the backing allocation.
 array_new:
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
-    mov x19, x0
+    lsl x1, x0, #1
+    b array_allocate
+array_new_words:
+    mov x1, x0
+array_allocate:
+    keep x19, x20, x21, x30
+    mov x19, x1
+    mov x21, x0
     mov x1, #0x0fffffff
-    cmp x19, x1
+    cmp x21, x1
     b.hi full_array_bad_length
     mov x0, #24
-    bl heap_alloc
+    bl arena_object
     mov x20, x0
-    str x19, [x20]
-    str x19, [x20, #8]
+    stp x21, x21, [x20]
     lsl x0, x19, #3
-    bl arena_alloc
+    bl arena_object
     str x0, [x20, #16]
 full_array_init:
     cbz x19, full_array_init_done
-    str xzr, [x0]
-    add x0, x0, #8
+    str xzr, [x0], #8
     sub x19, x19, #1
     b full_array_init
 full_array_init_done:
     mov x0, x20
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x21, x30
     ret
 full_array_bad_length:
     adr x0, full_bad_length_message
@@ -341,9 +335,9 @@ full_array_bad_length:
 
 // x0 array,x1 index -> x0 array. Grow checked; old backing is not collected.
 array_ensure:
-    stp x19, x20, [sp, #-48]!
-    stp x21, x25, [sp, #16]
-    stp x29, x30, [sp, #32]
+    mov x11, #0           // definition bodies contain raw words
+array_ensure_value:
+    keep x19, x20, x21, x25, x29, x30
     mov x19, x0
     mov x2, #0x0ffffffe
     cmp x1, x2
@@ -353,66 +347,69 @@ array_ensure:
     cmp x20, x2
     b.ls full_array_ensure_done
     ldr x21, [x19, #8]
+    and x21, x21, #0x0fffffff
     cmp x20, x21
     b.ls full_array_set_length
+    // Never rebind a stationary array to temporary or movable backing.
+    cbz x24, array_can_grow
+    ldr x1, [x24, #96]
+    cbz x1, scratch_abort
+    cmp x19, x1
+    b.lo scratch_abort
+    cmp x19, x23
+    b.hs scratch_abort
+array_can_grow:
     lsl x21, x21, #1
     cmp x21, x20
     csel x21, x21, x20, hs
     mov x1, #0x0fffffff
     cmp x21, x1
     csel x21, x21, x20, ls
-    lsl x0, x21, #3
-    bl arena_alloc
+    cmp x11, #0
+    cset x25, ne           // log2(words per element)
+    lsl x0, x21, x25
+    lsl x0, x0, #3
+    bl arena_object
     ldr x2, [x19, #16]
     ldr x3, [x19]
     str x0, [x19, #16]
-    str x21, [x19, #8]
+    orr x4, x21, #0x4000000000000000
+    cmp x25, #0
+    csel x4, x4, x21, eq
+    str x4, [x19, #8]
+    lsl x3, x3, x25
+    lsl x21, x21, x25
 full_array_grow_copy:
     cbz x3, full_array_grow_fill
-    ldr x4, [x2]
-    str x4, [x0]
-    add x2, x2, #8
-    add x0, x0, #8
+    ldr x4, [x2], #8
+    str x4, [x0], #8
     sub x3, x3, #1
     sub x21, x21, #1
     b full_array_grow_copy
 full_array_grow_fill:
     cbz x21, full_array_set_length
-    str xzr, [x0]
-    add x0, x0, #8
+    str xzr, [x0], #8
     sub x21, x21, #1
     b full_array_grow_fill
 full_array_set_length:
     str x20, [x19]
 full_array_ensure_done:
     mov x0, x19
-    ldp x29, x30, [sp, #32]
-    ldp x21, x25, [sp, #16]
-    ldp x19, x20, [sp], #48
-    ret
-// x0 array,x1 element -> x0 array.
-array_append:
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
-    mov x19, x0
-    mov x20, x1
-    ldr x1, [x0]
-    bl array_ensure
-    ldr x1, [x19]
-    sub x1, x1, #1
-    ldr x2, [x19, #16]
-    str x20, [x2, x1, lsl #3]
-    mov x0, x19
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+    resume x19, x20, x21, x25, x29, x30
     ret
 // x0 array,x1 index -> element, or zero if the index is out of bounds.
 array_get:
+    mov x12, #0
     ldr x2, [x0]
     cmp x1, x2
     b.hs full_array_get_missing
     ldp x3, x2, [x0, #8]
     tbnz x3, #63, vector_load
+    tbnz x3, #62, array_get_word
+    add x2, x2, x1, lsl #4
+    ldp x0, x12, [x2]
+    ret
+array_get_word:
     ldr x0, [x2, x1, lsl #3]
     ret
 full_array_get_missing:
@@ -422,23 +419,37 @@ full_array_get_missing:
 array_set:
     ldr x3, [x0, #8]
     tbnz x3, #63, vector_store
-    stp x19, x20, [sp, #-32]!
-    stp x29, x30, [sp, #16]
+    keep x19, x20, x21, x25, x29, x30
     mov x19, x1
     mov x20, x2
-    bl array_ensure
+    mov x21, x12
+    tst x3, #0x4000000000000000
+    cset x11, eq
+    mov x25, x11
+    bl array_ensure_value
     ldr x1, [x0, #16]
+    cbz x25, array_set_word
+    cbz x24, write_element
+    mov x3, x0
+    mov x4, x20
+    mov x5, x21
+    bl check_store
+write_element:
+    add x1, x1, x19, lsl #4
+    stp x20, x21, [x1]
+    b array_set_done
+array_set_word:
     str x20, [x1, x19, lsl #3]
-    ldp x29, x30, [sp, #16]
-    ldp x19, x20, [sp], #32
+array_set_done:
+    resume x19, x20, x21, x25, x29, x30
     ret
 
 // Display a signed integer. Strings have their separate print_string operation.
 print_value:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl word_format
     bl print_string
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     ret
 full_bad_length_message:
     .asciz "array length or index out of range"

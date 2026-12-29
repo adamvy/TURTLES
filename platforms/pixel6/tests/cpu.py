@@ -132,8 +132,12 @@ for el,base in [(1,0x80000000),(2,0x82000000)]:
     if os.getenv('SCREEN'):
         from screen import attach
         args+=attach(out,loader)
-    start=vm+0x160000
-    args+=['-d','in_asm','-dfilter',f'{start:#x}+0x4a0000','-D','jit.log']
+    start=vm+symbols["arena"]
+    capacity=symbols["arena_limit"]-symbols["arena"]
+    failure='prim_halt_vm' if os.getenv('EXPECT_HALT') else os.getenv('EXPECT_ERROR')
+    halt=vm+symbols[failure] if failure else 0
+    trace=f'{start:#x}+{capacity:#x}'+(f',{halt:#x}+4' if halt else '')
+    args+=['-d','in_asm','-dfilter',trace,'-D','jit.log']
     with Machine(out,args) as m:
         park=vm+symbols['park']
         pc=m.until_parked(park,base+image.index(bytes.fromhex('7f2003d5')),5)
@@ -159,17 +163,20 @@ for el,base in [(1,0x80000000),(2,0x82000000)]:
         state=m.qmp('human-monitor-command',**{'command-line':'info registers'})
         def reg(n):
             return int(re.search(f'X{n}=([0-9a-fA-F]+)',state)[1],16)
-        arena=reg(23)-vm-0x160000
-        heap=reg(24)-vm-0x600000
+        arena=reg(23)-start
+        assert 0 <= arena <= capacity and arena % 8 == 0
         result,tree=struct.unpack('<QQ',m.memory(vm+symbols['result'],16))
         if len(image)==0xc01000+24556:
             raw=image[-24556:]
             lines=(x.split(b"#")[0] for x in raw.replace(b"\r",b"").split(b"\n"))
             ref=b"".join(x+b"\0" for x in lines if x).ljust(21388,b"\0")
-            data=m.memory(vm+0x160000,arena)
+            data=m.memory(start,arena)
             assert len(ref)==21388 and data.count(ref)==2
             (out/"row.pack").write_bytes(data[data.index(ref):data.index(ref)+len(ref)])
         expected=42
+        if halt: expected=0
+        if result==42:
+            assert reg(18)==0 and int(re.search(r'SP=([0-9a-fA-F]+)',state)[1],16)==0
         if terminal:
             expected=0
             addr,=struct.unpack('<Q',m.memory(base+1024,8))
@@ -181,5 +188,10 @@ for el,base in [(1,0x80000000),(2,0x82000000)]:
             from screen import verify
             expected=verify(m)
         assert pc==park+4 and result==expected and tree==dtb,(hex(pc),result,hex(tree),m.qmp('human-monitor-command',**{'command-line':'info registers'}))
-    assert '0x' in (out/'jit.log').read_text()
-    print(f'EL{el} {base:#x} packed entry, FDT handoff, interpreted + compiled 42, native trace PASS, result {result}, arena {arena} B heap {heap} B')
+    jit=(out/'jit.log').read_text()
+    assert '0x' in jit and not re.search(r'\bw?sp\b',jit,re.I)
+    if halt:
+        assert f'{halt:#x}:' in jit
+        print(f'EL{el} {failure} PASS')
+        continue
+    print(f'EL{el} {base:#x} packed entry, FDT handoff, interpreted + compiled 42, native trace PASS, result {result}, arena {arena} B')

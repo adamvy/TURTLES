@@ -1,0 +1,17 @@
+// One ordinary non-console event, including a moving string and raw value.
+{ let 2 rootSet :r 1024 wordSpace :a 1024 wordSpace :b
+    a b lexicalTypes copyingArena :heap r heap 4096 turns :run
+    0 :n 0 :flips 0 :before 0 :start 0 :valid
+    { | r 0 @ { | r 0 @ " abc" =$ valid & :valid } if
+      " a" " bc" +$ r 0 :@ n r 2 :@ 256 8 vector drop 1
+    } :step
+    { | n 1000 < } :more
+    { | heap .active :before step run () valid & :valid
+      before heap .active != flips + :flips n++
+    } :next |
+  4 r 1 :@ 1 r 3 :@ 1 :valid
+  next () arenaLeft :start more next while
+  valid flips 100 > & r 2 @ 999 = & arenaLeft start = &
+} ::turnCheck
+turnCheck &
+&turns compileTree &turnCheck compileTree turnCheck &

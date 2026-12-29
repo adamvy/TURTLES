@@ -1,0 +1,35 @@
+// Bootstrap vocabulary only. The build supplies spans for the two seed blocks.
+// readSpan ( text byteOffset delimiter width -- start end next )
+// 0 0 reads a word, 42 0 a block comment. start=-1 signals EOF or no match.
+// Reuse one set of private loop closures. No user code runs inside a scan.
+{ let 0 :s 0 :i 0 :n 0 :a 0 :b 0 :at 0 :c 0 :space
+    0 :sep 0 :width 0 :left 0 :again
+    { | i :at s i nextRune :i :c } :advance
+    { | c 32 = c 9 >= c 13 <= & | } :ascii
+    { | c 160 = c 5760 = | c 8192 >= c 8202 <= & | c 8232 = | c 8233 = |
+        c 8239 = | c 8287 = | c 12288 = | c 65279 = | } :wide
+    { | advance () c 128 < ascii wide ifelse :space } :step
+    { | i n < space & } :skip
+    { | i n < space ! & } :more
+    { | at :a more step while } :word
+    { | i :at } :endAt
+    { | -1 :a 1 :space skip step while space ! word if
+        space ! a 0 < | endAt if at :b } :token
+    { | left-- } :match
+    { | width :left } :miss
+    { | advance () c sep = match miss ifelse } :test
+    { | i n < left 0 > & } :seeking
+    { | -1 :a i :b } :missing
+    { | i :a width :left seeking test while i width - :b left missing if } :literal
+    { | a 0 >= b a - 2 = & } :pair
+    { | s a nextRune :at 42 = s at nextRune :at 47 = & ! :again } :closing
+    { | token () a 0 >= :again pair () closing if } :commentWord
+    { | again } :pending
+    { | 1 :again pending commentWord while } :comment
+    { | sep comment token ifelse } :words
+  |
+    { text offset delimiter count |
+      text :s text len :n offset :i delimiter :sep count :width
+      width literal words ifelse 0 :s a b i
+    }
+}

@@ -1,0 +1,51 @@
+// No data slots supplied. Values survive through the real operand stack,
+// early bindings, compiled literals, and the next block to execute.
+[ ] :noSlots
+noSlots 8192 wordSpace 8192 wordSpace systemHeap :world
+noSlots world 65536 events :runEvent
+{ n | { | n++ n } { | n } " on" " ly" +$ } ::makeWorld
+{ | noSlots world .collect drop } ::flip
+{ s | 2 s len 1 - { i | -1 s i :@ } for } ::poison
+40 &makeWorld runEvent ()
+dup Integer as :bits
+world .active :first
+flip first poison
+dup type String = { | " only" =$ } { | drop 0 } ifelse :textOK
+:readWorld ::advanceWorld
+{ | advanceWorld readWorld () = } ::earlyWorld
+{ | i[ readWorld emit ] () } ::constantWorld
+&earlyWorld compileTree &constantWorld compileTree
+&advanceWorld compileTree
+&advanceWorld entry :installed
+&advanceWorld :aliasWorld
+{ | -1 } ::advanceWorld
+world .active :second
+flip second poison
+textOK & earlyWorld & constantWorld 41 = &
+advanceWorld -1 = & aliasWorld entry installed = &
+aliasWorld runEvent () 42 = & readWorld () 42 = &
+bits type Integer = & bits first inSpace &
+{ | " stack" " only" +$ } runEvent ()
+dup Integer as swap
+world .active :before
+flip before poison
+dup type String = swap " stackonly" =$ & swap before inSpace & &
+// The sole reference to the next action is on the stack during the flip.
+{ | 7 { x | { y | x y + } } () } runEvent ()
+35 swap runEvent () 42 = &
+
+// Key cache, computed names, and debug spans must outlive the source.
+{ | " wor" " ld" +$ } runEvent () :worldKey
+{ k | k switch$ worldKey 42 0 end } ::lookupWorld
+{ | 42 " old" " Name" +$ } runEvent () const
+{ | " second" " Name" +$ 43 } runEvent () ;
+{ | { | 44 } " third" " Name" +$ } runEvent () bindAction
+{ | " { |" "  45 }" +$ } runEvent () eval :sourceBlock
+{ | " { |" "  46 }" +$ } runEvent () :translated
+{ text | translated } ::jsCompile
+js{ demo }js :translatedBlock
+world .active :toErase
+flip toErase poison
+" world" lookupWorld 42 = & oldName 42 = & secondName 43 = & thirdName 44 = &
+sourceBlock source " { | 45 }" =$ & sourceBlock () 45 = &
+translatedBlock source " { | 46 }" =$ & translatedBlock () 46 = &

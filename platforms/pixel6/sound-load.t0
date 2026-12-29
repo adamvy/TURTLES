@@ -1,0 +1,28 @@
+// One verified Oriole vendor release. Separate signed header and firmware body.
+// The caller owns and verifies the destination. Do not pass an IPC or heap view.
+{ :stop raw target guard |
+  raw soundImage ! raw address 4096 mod | target elementBytes 4 != |
+  target len 3788720 != | target address 4096 mod | { | 0 stop<- } if
+  raw address raw address raw len + target address target address 15154880 + overlaps {
+    | 0 stop<-
+  } if
+  // Keep each unchecked interval below the existing two-second console limit.
+  0 28 { block let block 524288 * :off 15154880 off - 4 / :words
+      0 4 vector :src 0 4 vector :dst |
+    words 131072 > { | 131072 :words } if
+    guard () ! { | 0 stop<- } if
+    raw address 4096 + off + words 4 src view !
+    target address off + words 4 dst view ! | { | 0 stop<- } if
+    src dst copyWords ! { | 0 stop<- } if
+  } for guard ()
+} ::stageSound
+{ :stop options seed out let
+    [ 131842 65536 0 2483027968 50331648 2596274176 4194304
+      2596257792 16384 2596192256 65536 0 0 0 0 0 0 0 0 0 0 0 ] :v |
+  options len 10 != options 0 @ 1 != | options 1 @ 1 != | options 2 @ |
+  options 3 @ | options 4 @ | options 5 @ | options 6 @ 1 != |
+  options 7 @ 159666176 != | options 8 @ 1 != | options 9 @ 17 != |
+  seed 0 <= | seed 4294967295 > | { | 0 stop<- } if
+  seed v 15 :@ options 9 @ v 16 :@ options 8 @ v 17 :@ options 7 @ v 20 :@
+  v out soundParams
+} ::boardParams

@@ -1,0 +1,10 @@
+// Firmware refused the directory lookup. The handle must still be reclaimed.
+{ let 0 :calls |
+  1 dirState 0 :@
+  { op | calls 10 * op 1 + + :calls op 1 = { | -2 } { | 0 } ifelse } inspectDirectory !
+  calls 124 = & dirState 0 @ 5 = & dirState 2 @ -2 = &
+  1 dirState 0 :@ 0 :calls
+  { op | calls++ -2 } inspectDirectory ! & calls 1 = & dirState 0 @ 1 = &
+  0 dirState 0 :@
+} ::failurePath
+failurePath & &failurePath compileTree failurePath &

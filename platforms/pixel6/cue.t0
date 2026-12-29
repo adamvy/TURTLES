@@ -1,0 +1,46 @@
+// Prime the 4096-frame ring with 50 ms of silence and the first score block.
+// Shift the clock origin to the first note. Negative scene means lead-in.
+{ :bad h pcm s now let 800 4 vector :zero |
+  pcm len 4096 != h pcm s now resetConcert ! | { | 0 bad<- } if
+  hush ! { | 0 bad<- } if
+  0 2 { i | h pcm zero soundWrite ! { | 0 bad<- } if } for
+  tide 75 pcmBlock track ! { | 0 bad<- } if
+  h pcm pcmBlock soundWrite ! { | 0 bad<- } if
+  s 0 @ 9600 + 4294967295 bitAnd s 0 :@ 1 s 1 :@ -1 s 3 :@ 1
+} ::cueScore
+{ :fail n let 0 :v |
+  liveProtection ! { | 0 fail<- } if
+  n sceneReady ! { | 0 fail<- } if
+  1 41943932 ampRead :v
+  v 0 > v 16777215 < & { | firstState 4 @ 1 + firstState 4 :@ } if 1
+} ::songFrame
+{ h s | h 20 @ s 0 @ - 9600 + 4294967295 bitAnd } ::leadBytes
+{ :exit h pcm s now let 0 :used |
+  s 3 @ 0 < {
+    | fence h s leadBytes :used
+    used s 2 @ < used 12800 >= | used 4 mod | now s 4 @ < |
+    now s 4 @ - 500000 >= | h 19 @ s 0 @ - 4294967295 bitAnd 3200 != |
+    { | -8 exit<- } if
+    used s 2 :@
+    // Begin checking after one period. Never open late or raise the gain.
+    firstState 2 @ ! {
+      | used 3200 < { | 1 exit<- } if
+      used 9600 >= { | -9 exit<- } if
+      liveProtection ! { | 1 exit<- } if
+      1 41943676 ampRead firstState 1 :@
+      1 8228 16 0 chipField ! { | -10 exit<- } if
+      h s leadBytes 9600 >= { | -9 exit<- } if
+      1 24576 16376 14080 chipField ! { | -10 exit<- } if
+      h s leadBytes :used used 9600 >= { | -9 exit<- } if
+      used 4 / firstState 2 :@
+    } if
+    used 9600 < { | liveProtection ! { | -5 exit<- } if 1 exit<- } if
+    0 s 2 :@ 0 s 3 :@ now s 4 :@
+  } if
+  h pcm s now &songFrame pumpConcert
+} ::advanceSong
+{ h pcm s now let h pcm s now advanceSong :rc |
+  rc 1 != {
+    | hush { | rc 2 = { | s 2 @ 4 / firstState 3 :@ } if } { | -11 :rc } ifelse
+  } if rc
+} ::songStep

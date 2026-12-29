@@ -1,0 +1,17 @@
+// Same ordinary words in the interpreter and compiled callers.
+{ :exit | 3 { i | i 1 = { | 42 exit<- } if i } []WithFn drop 0 } ::exitArray
+{ :exit | 1 { | 42 exit<- } && 0 } ::exitAnd
+{ :exit | 0 { | 42 exit<- } || 0 } ::exitOr
+{ let 0 :n 0 :a 0 :v |
+  -299 % -2 = 99 % 0 = & -9223372036854775808 % -92233720368547758 = &
+  0 { | n++ 7 } && 0 = & 7 { | n++ 7 } || 1 = & n ! &
+  -2 { | n++ 9 } && 9 = & 0 { | n++ 8 } || 8 = & n 2 = &
+  exitAnd 42 = & exitOr 42 = & exitArray 42 = &
+  -2 { i | n++ i } []WithFn len ! & 0 { i | n++ i } []WithFn len ! & n 2 = &
+  4 { i | i i * } []WithFn :a a len 4 = & a 3 @ 9 = & a 4 indexOf 2 = &
+  [ ] 0 indexOf -1 = & [ 7 0 7 ] 0 indexOf 1 = & [ 7 7 ] 7 indexOf 0 = &
+  3 1 vector :v 258 v 1 :@ v 2 indexOf 1 = & v 258 indexOf -1 = &
+  2 { i | i 11 + i } []WithFn :a 12 = swap 11 = & & a 1 @ 1 = &
+} ::testWords
+testWords &
+&testWords compileTree &testWords compiled? & testWords &

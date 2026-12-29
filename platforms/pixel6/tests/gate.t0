@@ -1,0 +1,15 @@
+// Faults in the middle of an open window must close both mutes on return.
+hush &
+1 10 { i |
+  0 gate 2 :@ 0 firstState 2 :@
+  20 listenFrame & muted ! &
+  i gate 2 :@ 21 listenFrame ! & muted &
+} for
+0 gate 2 :@ 0 firstState 2 :@ 20 listenFrame & 142 listenFrame & muted &
+0 5 { i | 0 firstState i :@ } for 0 gate 2 :@ 1 gate 3 :@
+{ n |
+  n listenFrame
+  n 20 >= n 140 < & {
+    | gate 0 @ 14080 = gate 1 @ 0 = &
+  } { | muted } ifelse &
+} ::checkedFrame

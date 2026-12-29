@@ -1,0 +1,23 @@
+{ :stop k let queuePages :q msgPage :m q 2176 @ 65536 / :s
+    s 1024 * 4096 + :i s 2 * 1025 + :r 12 :reply
+    [ 0 0 0 0 1 4 0 0 ] :commands [ 0 0 0 1 2 1 0 0 ] :states |
+  k 5 != s 3 < | { | k stateCall stop<- } if
+  s 8 = { | m 1 @ 53 != m 4 @ 5 != | m 6 @ 87 != | { | -1 stop<- } if } {
+    | s 6 = { | 8 :reply } if
+    m 1 @ 87 != m 3 @ reply 4 - != | m 4 @ s 6 = 1 + != |
+    m 5 @ commands s @ != | { | -1 stop<- } if
+    s q r :@ reply 16 + q r 1 + :@ 1024 q i 1 + :@ reply q i 3 + :@
+    s 6 = 2147483649 + q i 4 + :@ states s @ q i 6 + :@
+    s 1 + 65536 * q 1024 :@
+  } ifelse
+  s 65536 * q 3072 :@ -15
+} ::startCall
+{ let 0 :n |
+  36 4 vector { | n++ 1 } { h p a b c d | 0 } waitPlayback ! n 500 = &
+} () &
+{ k | k startCall } { f | f { tx ep |
+  tx 3 ep 0 checkManager 1 = { | tx ep testIPC { | 0 } { h p a b c d | 1 } runAudio } { | 0 } ifelse
+} aocChannel } ipcExchange &
+authLog 0 @ 9 = & startLog 0 @ 2 = & startLog 2 @ 2 = & startLog 5 @ 1792 = &
+startLog 9 @ 1 = & startLog 10 @ 0 = & startLog 11 @ 0 = &
+aocReply 0 @ 7 = & queueState 0 @ 7 = &

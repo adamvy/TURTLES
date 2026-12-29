@@ -1,0 +1,8 @@
+// Previous active space, occupied bytes before entry, completed flips.
+3 8 vector :gcStats
+{ tx let sessionRoots :r 0 :native 0 :fixed |
+  0 17 { i | r i @ type Block = { | r i @ compiled? { | native++ } if } if } for
+  eventPage address pageBase = incoming address pageBase 2304 + = &
+  outgoing address pageBase 2816 + = & idlePanel address scan = & :fixed
+  tx 0 gcStats 2 @ >$ " /" +$ gcStats 1 @ >$ +$ " /" +$ native >$ +$ " /" +$ fixed >$ +$ message
+} ::reportGC

@@ -1,0 +1,27 @@
+{ :stop k let queuePages :q msgPage :m q 2176 @ 65536 / :s |
+  k 280 = { | txPage 8 @ 98304 = txPage 16 @ m address = & { | 0 } { | -2 } ifelse stop<- } if
+  k 285 = { | 92 stop<- } if k 286 = { | 66 stop<- } if
+  k 283 = { | 0 stop<- } if
+  k 5 != { | k audioDirectory stop<- } if
+  5 audioDirectory -15 != q 2048 @ 92 != | q 2049 @ 66 != | m 0 @ 1024 != |
+  m 2 @ | m 3 @ 16 + q 2050 @ != | { | -1 stop<- } if
+  s 1 = {
+    | m 1 @ 53 != m 3 @ 264 != | m 4 @ 3 != | m 5 @ 256 != |
+    m 6 @ 778923875 != | m 7 @ 1919184481 != | m 8 @ 778332527 != | m 9 @ 1937076852 != | m 10 @ 1731098996 != | m 11 @ 1747870067 != | m 12 @ 1919380855 != | m 13 @ 1668243758 != | m 14 @ | { | -1 stop<- } if
+    1 q 1027 :@ 44 q 1028 :@ 53 q 5120 :@ 53 q 5121 :@ 28 q 5123 :@
+    4 q 5124 :@ 20 q 5125 :@ 1024 q 5126 :@ 87 q 5128 :@ 4096 q 5129 :@ 1 q 5130 :@
+    131072 q 1024 :@
+  } if
+  s 2 = {
+    | m 1 @ 87 != m 3 @ 8 != | m 4 @ 1 != | m 5 @ | { | -1 stop<- } if
+    2 q 1029 :@ 28 q 1030 :@ 0 q 6144 :@ 1024 q 6145 :@
+    12 q 6147 :@ 2147483649 q 6148 :@ 2 q 6150 :@ 196608 q 1024 :@
+  } if
+  s 3 = {
+    | m 1 @ 53 != m 3 @ 12 != | m 4 @ 5 != | m 5 @ 4 != | m 6 @ 87 != | { | -1 stop<- } if
+  } if
+  s 65536 * q 3072 :@ -15
+} ::stateCall
+{ k | k stateCall } { f | f aocStatus } ipcExchange &
+aocReply 0 @ 7 = & aocReply 7 @ 2 = & queueState 11 @ 1 = &
+queueState 0 @ 7 = & queueState 1 @ 35 = & queueState 10 @ 0 = &

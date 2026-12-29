@@ -1,0 +1,22 @@
+{ let 23 4 vector :h 4096 4 vector :pcm 23 4 vector :ctl
+    128 1 vector :up 128 1 vector :down |
+  65536 h 8 :@ 16384 h 17 :@ 1234 pcm 4095 :@
+  64 ctl 10 :@ 2 ctl 11 :@ 64 ctl 17 :@ 2 ctl 18 :@
+  h pcm ctl up down { irq let ctl 20 @ 2 mod 64 * :p |
+    0 35 { i | down p i + @ up p i + :@ } for
+    ctl 20 @ 0 = { | 16384 h 20 :@ } if
+    4 up p 9 + :@ 32 up p 12 + :@ 1 up p 13 + :@
+    ctl 19 @ ctl 20 :@ ctl 12 @ 1 + ctl 12 :@ irq 0 =
+  } { | 0 } { idle |
+    h 20 @ 3200 + h 20 :@ h 22 @ 3200 + 16384 mod h 22 :@ 1
+  } testStream
+  streamLog 0 @ 5 = & streamLog 4 @ 3088384 = & streamLog 6 @ 3088384 = &
+  ctl 13 @ 5 = & down 18 @ 0 = & down 12 @ 15 = & down 13 @ 1 = & performance 0 @ 2 = & performance 1 @ 960 = &
+  performance 2 @ 3575033610 = & performance 5 @ 0 = &
+} ::tryStream
+&soundWrite compileTree tryStream &
+{ let 11 1 vector :route 23 4 vector :h 64 1 vector :q |
+  64 h 17 :@ 1 h 18 :@
+  route 1 1 bindSpeaker 1 route 9 :@ h q route 1 controlStep -1 = &
+  h 19 @ 0 = & route 2 2 bindSpeaker ! &
+} () &

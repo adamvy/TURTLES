@@ -1,0 +1,27 @@
+// Depth sampled inside the initializer must not depend on graph depth.
+// The terminal node points back to the root. No T0 recursive construction.
+2 8 vector :visits
+{ old new t let depth :sample |
+  visits 0 @ ! { | sample visits 1 :@ } if
+  visits 0 @ 1 + visits 0 :@
+  old 0 @ new 0 :@
+  old 1 @ 2 t .copy new 1 :@
+  sample visits 1 @ =
+} ::visitNode
+[ 0 0 [ &arrayShell &visitNode ] ] :chainTypes
+{ :bad let 131072 wordSpace :src 131072 wordSpace :dst
+    src dst chainTypes copyingArena :heap 1 rootSet :root
+    { let 0 :head 0 :last |
+      1 1024 { i | [ i head ] :head i 1 = { | head :last } if } for
+      head last 1 :@ head root 0 :@ 2 root 1 :@ 1
+    } :build 0 :p |
+  src build withArena ! { | 0 bad<- } if
+  0 visits 0 :@ root heap .collect drop
+  2 src len 1 - { i | -1 src i :@ } for
+  root 0 @ :p
+  1 1024 { i | p 0 @ 1025 i - != { | 0 bad<- } if p 1 @ :p } for
+  p root 0 @ = visits 0 @ 1024 = &
+} ::longCycle
+longCycle &
+&traceRoots compileTree &copyingArena compileTree &visitNode compileTree
+&longCycle compileTree longCycle &

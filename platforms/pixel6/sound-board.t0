@@ -1,0 +1,27 @@
+// Only FDT metadata. Output amplifier topology is independent of Trusty.
+9 4 vector :audioBoard
+{ b d section p live let p 1 @ :c p 2 @ :r |
+  live {
+    | d 2 = {
+      | b c " google,aoc" textAt {
+        | b p 86 @ numAt audioBoard 0 :@ b p 87 @ numAt audioBoard 1 :@
+        b p 88 @ " o6" textAt audioBoard 2 :@
+      } if
+      section 10 = b c " android,trusty-smc-v1" textAt & { | 1 audioBoard 3 :@ } if
+      section 11 = b c " samsung,exynos-spi" textAt & {
+        | b r 282460160 4096 regionUSB audioBoard 5 :@
+      } if
+      b c " google,gs101-gsa-v1" textAt { | b r 399048704 4096 regionUSB audioBoard 8 :@ } if
+    } if
+    d 3 = {
+      | section 10 = b c " android,trusty-virtio-v1" textAt & { | 1 audioBoard 4 :@ } if
+      section 11 = b c " cirrus,cs35l41" textAt & {
+        | b r numAt 0 = { | 1 audioBoard 6 :@ } if
+        b r numAt 1 = { | 1 audioBoard 7 :@ } if
+      } if
+    } if
+  } if
+} ::soundBoard
+{ let 0 :bits |
+  2 8 { i | bits 2 * audioBoard i @ + :bits } for bits
+} ::audioRoutes

@@ -1,0 +1,13 @@
+{ :stop call ep seed let 0 4 vector :ipc 0 4 vector :params 69 4 vector :data 0 :rc |
+  authLog 0 @ 6 != { | 3 stop<- } if
+  call 3 ep 0 checkManager :rc rc authLog 7 :@
+  rc 1 != { | 4 stop<- } if
+  7 authLog 0 :@
+  authHeader 345 @ 2483027968 != authHeader 346 @ 20971520 != |
+  audioOptions seed data boardParams ! | { | 4 stop<- } if
+  2503999488 6270976 4 ipc view ! { | 4 stop<- } if
+  ipc address 69 4 params view ! { | 4 stop<- } if
+  data params copyWords ! { | 4 stop<- } if
+  8 authLog 0 :@ fence
+  call ep ipc { | 10000 settle consoleFlags 1 @ () & } &scoreCheck runAudio
+} ::startLoaded

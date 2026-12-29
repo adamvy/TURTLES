@@ -1,0 +1,90 @@
+// GS101 audio_output_control. One outstanding playback command only.
+// UP and DOWN queues index slots by rx and tx, not by their byte cursors.
+{ :fail ipc h up down let ipc len 4 * :size ipc 6 @ :count ipc 7 @ :stride
+    ipc 8 @ :first 0 :at 0 :found 0 :a 0 :b 0 :u 0 :d |
+  ipc elementBytes 4 != ipc 0 @ 2696940044 != | count 0 <= | stride 92 < |
+  stride 4 mod | first 140 < | first 4 mod | first size > |
+  h len | up len | down len | h up = | h down = | up down = | { | 0 fail<- } if
+  count size first - stride / > { | 0 fail<- } if
+  0 count 1 - { i |
+    first i stride * + 4 / :at
+    ipc at @ 1768191329 = ipc at 1 + @ 1970233199 = &
+    ipc at 2 + @ 1953853556 = & ipc at 3 + @ 1852793695 = &
+    ipc at 4 + @ 1819243124 = & ipc at 5 + @ 255 bitAnd 0 = & {
+      | found { | 0 fail<- } if at :found
+    } if
+  } for
+  found ! ipc found 8 + @ 458752 bitAnd | { | 0 fail<- } if
+  ipc found 9 + @ :a ipc found 16 + @ :b
+  a first count stride * + < b first count stride * + < | { | 0 fail<- } if
+  9 16 { i |
+    i 9 = i 16 = | { let ipc found i + 1 + @ :n ipc found i + 2 + @ :k |
+      n 36 < k 0 <= | { | 0 fail<- } if
+      k size n / > { | 0 fail<- } if
+      i 9 = { | k n * :u } { | k n * :d } ifelse
+    } if
+  } for
+  size a u fits ! size b d fits ! | a a u + b b d + overlaps | { | 0 fail<- } if
+  ipc address found 4 * + 23 4 h view
+  ipc address a + u 1 up view & ipc address b + d 1 down view &
+} ::controlOpen
+
+// Return 1 on success, 0 when busy or empty, -1 on malformed/rejected data.
+// The transport caller supplies the service notification after posting.
+{ :fail h q cmd send paired let send 7 * 9 + :r h r 1 + @ :n h r 2 + @ :k
+    h r 3 + @ h r 4 + @ - 4294967295 bitAnd :used
+    r 4 + send - :index h index @ :counter 0 :p cmd len :bytes |
+  h elementBytes 4 != h len 23 != | q elementBytes 1 != | cmd elementBytes 1 != |
+  send 0 < | send 1 > | n 36 < | k 0 <= | used k > |
+  cmd 2 @ bytes != | cmd 3 @ | cmd 0 @ | cmd 6 @ | cmd 7 @ |
+  bytes 11 = {
+    | cmd 4 @ 15 != cmd 5 @ 1 != | cmd 8 @ 1 != | cmd 9 @ | cmd 10 @ 1 > |
+  } {
+    | cmd 4 @ 206 != bytes 28 != | cmd 4 @ 201 != bytes 10 != | & cmd 5 @ |
+  } ifelse |
+  cmd address cmd address bytes + q address q address q len + overlaps | { | -1 fail<- } if
+  k q len n / != q len n mod | { | -1 fail<- } if
+  counter k mod n * :p
+  send {
+    | used h 12 @ h 13 @ != | { | 0 fail<- } if
+    bytes q p :@ 1 7 { i | 0 q p i + :@ } for
+    0 bytes 1 - { i | cmd i @ q p 8 + i + :@ } for
+  } {
+    | used ! { | 0 fail<- } if fence
+    used 1 != q p @ bytes != | q p 1 + @ | q p 8 + @ |
+    q p 10 + @ bytes != | q p 11 + @ | q p 14 + @ | q p 15 + @ | { | -1 fail<- } if
+    paired {
+      | h 19 @ h 20 @ != { | 0 fail<- } if
+    } {
+      | q p 9 + @ cmd 1 @ != q p 12 + @ cmd 4 @ != | q p 13 + @ cmd 5 @ != | { | -1 fail<- } if
+    } ifelse
+  } ifelse
+  fence counter 1 + h index :@ h index 2 + @ 1 + n mod h index 2 + :@ fence 1
+} ::queueStep
+{ h q cmd send | h q cmd send 0 queueStep } ::controlStep
+
+// One validated service directory. Discard the whole binding on failure.
+{ :fail ipc playback pcm ctrl up down let 0 :a 0 :b |
+  ipc playback pcm soundOpen ! { | 0 fail<- } if
+  ipc ctrl up down controlOpen ! { | 0 fail<- } if
+  pcm address :a a pcm len 4 * + :b
+  a b up address up address up len + overlaps !
+  a b down address down address down len + overlaps ! &
+} ::bindPlayback
+
+// aoc_service_core.c signals after posting, and after draining a full UP queue.
+// The caller supplies a verified channel count, a doorbell and a 10 ms wait.
+// Any failure retires this session. Do not send the command twice.
+{ :done ctl up down cmd channels signal wait let
+    ctl 8 @ 16252928 bitAnd 524288 / :irq 0 :full 0 :status |
+  irq channels >= channels 32 > | { | 0 done<- } if
+  ctl down cmd 1 controlStep 1 != { | 0 done<- } if
+  irq signal () ! { | 0 done<- } if
+  0 50 { i |
+    ctl 12 @ ctl 13 @ - 4294967295 bitAnd ctl 11 @ = :full
+    ctl up cmd 0 1 queueStep :status
+    status 0 < { | 0 done<- } if
+    status 1 = { | full { | irq signal () done<- } if 1 done<- } if
+    i 50 < { | wait () ! { | 0 done<- } if } if
+  } for 0
+} ::soundRequest

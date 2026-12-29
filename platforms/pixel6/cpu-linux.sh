@@ -1,4 +1,6 @@
 set -eu
+# Standalone builds can use a local QEMU and the LLVM tools on PATH.
+if [ -n "${QEMU:-}" ]; then exec bash build.sh "$@"; fi
 PACK_ONLY=1 sh build.sh "$@"
 d=../../work/mode-test
 mkdir -p "$d/out" "$d/tests"

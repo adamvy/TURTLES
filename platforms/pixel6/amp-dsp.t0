@@ -1,0 +1,62 @@
+// Matched wm_halo_ops on the two local CS35L41 B2 cores only.
+// Preserve the vendor memory lock sequence before starting the DSP.
+[ 0 4 8 12 20 ] :haloAreas
+6 4 vector :chipState 6 4 vector :firstState
+{ right |
+  right 45887808 21845 ampWrite right 45887808 43690 ampWrite
+  0 3 { i | 0 4 { j |
+    right 45887488 i 24 * + haloAreas j @ + 4294967295 ampWrite
+  } for } for
+  right 45887808 0 ampWrite
+} ::lockHalo
+{ right |
+  right 45879296 0 ampWrite right 45613072 1 ampWrite
+} ::stopHalo
+// Standalone preload uses GLOBAL_EN=0. During a muted run also require
+// the power stage and boost off, hard mute, a live clock and no faults.
+{ right |
+  right 8212 ampRead 1 bitAnd {
+    | right 8216 ampRead 49 bitAnd 0 =
+    right 24576 ampRead 16376 bitAnd 9848 = &
+    right 65552 ampRead 2147713472 bitAnd 0 = &
+    right 65680 ampRead 2147713472 bitAnd 0 = &
+    right 65688 ampRead 18 bitAnd 2 = &
+  } { | 1 } ifelse
+} ::coreSafe
+{ :fail right let 0 :n |
+  right coreSafe ! right 45879296 ampRead 0 != | { | 30 fail<- } if
+  right 41944960 ampRead chipState 0 :@
+  right lockHalo right 45879296 513 ampWrite
+  { | n 16 < } {
+    | 1500 settle ! { | 31 fail<- } if
+    right 41944960 ampRead chipState 1 :@
+    right 41943640 ampRead chipState 2 :@
+    right 77828 ampRead chipState 3 :@
+    right 41943676 ampRead chipState 4 :@
+    right 45879296 ampRead chipState 5 :@
+    n 0 = { | 0 5 { i | chipState i @ firstState i :@ } for } if
+    chipState 0 @ chipState 1 @ != chipState 1 @ 2 = &
+    chipState 2 @ 0 = & chipState 3 @ 0 = & chipState 5 @ 1 bitAnd &
+    { | 1 fail<- } if n++
+  } while 32
+} ::startHalo
+{ :stop right cmd let 0 :s |
+  cmd 1 != cmd 2 != & { | 0 stop<- } if
+  right 77856 cmd ampWrite
+  1 5 { i |
+    1050 settle ! { | 0 stop<- } if
+    right 77828 ampRead :s s chipState 3 :@
+    s 2 cmd - = { | 1 stop<- } if
+  } for 0
+} ::haloMessage
+{ :stop right let 0 :r 0 :s |
+  right 77828 ampRead 0 != { | 33 stop<- } if
+  1 12 { i |
+    5000 settle ! { | 34 stop<- } if
+    right 41943676 ampRead :s s chipState 4 :@
+    right 41943672 ampRead :r r 0 > r 16777215 < & chipState 5 :@
+    right 41943640 ampRead chipState 2 :@
+    chipState 2 @ 0 != right coreSafe ! | { | 35 stop<- } if
+    s 1 = s 2 = | chipState 5 @ & { | 1 stop<- } if
+  } for 36
+} ::checkProtection

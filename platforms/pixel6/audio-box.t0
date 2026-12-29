@@ -1,0 +1,23 @@
+// Allocate once outside runFrames. The aligned subspan is exclusively for FF-A.
+// Keep both vectors alive even if the firmware refuses to detach.
+3072 4 vector :pairStorage
+0 4 vector :txPage 0 4 vector :rxPage
+4 8 vector :boxState
+{ :stop info open let pairStorage address 4095 + 4096 / 4096 * :base 0 :rc |
+  boxState 0 @ info 0 @ 6 != | info 2 @ 5 != | info 3 @ 65536 != |
+  info 4 @ 2214592609 != | info 5 @ | { | 0 stop<- } if
+  1 boxState 0 :@
+  base pairStorage address < base 8192 + pairStorage address 12288 + > | { | 0 stop<- } if
+  base 1024 4 txPage view ! { | 0 stop<- } if
+  base 4096 + 1024 4 rxPage view ! { | 0 stop<- } if
+  0 1023 { i | txPage i @ rxPage i @ | { | 0 stop<- } if } for
+  fence base open () :rc rc boxState 1 :@
+  rc { | 0 stop<- } if
+  2 boxState 0 :@ 1
+} ::openBox
+{ :stop close let 0 :rc |
+  boxState 0 @ 2 != { | 0 stop<- } if
+  3 boxState 0 :@ fence 0 close () :rc rc boxState 2 :@
+  rc { | 0 stop<- } if
+  4 boxState 0 :@ 1
+} ::closeBox

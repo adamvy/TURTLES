@@ -8,7 +8,7 @@
 // Only preallocated arena pages fully inside the Normal NC span.
 { p n let p address :a imageBase 4096 + :vm |
   p len p elementBytes * n = a vm 1441792 + >= &
-  a vm 6291456 + arenaLeft - n - <= & a n + imageBase 2097152 + <= & { | a } { | 0 } ifelse
+  a vm 12582912 + arenaLeft - n - <= & a n + imageBase 2097152 + <= & { | a } { | 0 } ifelse
 } ::s2ArenaPA
 { :bad table index old new let index 4 / :at 1 :scale 0 :v |
   index 0 < index 262144 >= | old 0 < | old 2 > | new 0 < | new 2 > |

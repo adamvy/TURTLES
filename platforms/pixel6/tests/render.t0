@@ -1,0 +1,16 @@
+// For the 4 GiB isolated TCG machine only. Synthetic output starts at +256 MiB.
+0 4 vector :canvas
+imageBase 1183744 + 64800 4 canvas view &
+{ src dst | 0 src len 1 - { i | src i @ dst i :@ } for } ::capture
+&capture compileTree
+{ n let 0 4 vector :pixels 0 4 vector :samples 0 4 vector :stats
+    imageBase 268435456 + n 262416 * + :base arenaLeft :before |
+  n concert
+  base 64800 4 pixels view drop
+  base 259200 + 800 4 samples view drop
+  base 262400 + 4 4 stats view drop
+  before arenaLeft - stats 0 :@
+  n stats 1 :@
+  canvas pixels capture pcmBlock samples capture
+} ::render
+0 960 0 &render runFrames

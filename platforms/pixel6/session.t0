@@ -1,5 +1,5 @@
 // One session per attachment. rx/tx and the cached pair are distinct 64-byte vectors.
-{ a b let 0 :i | { | i 64 < } { | a i @ b i :@ i++ } while } ::copyRecord
+{ a b | 0 63 { i | a i @ b i :@ } for } ::copyRecord
 { :different a b |
   0 63 { i | a i @ b i @ != { | 0 different<- } if } for 1
 } ::sameRecord
@@ -52,8 +52,8 @@
   show { | >$ nl +$ prompt +$ tx putText } { | prompt tx putText } ifelse
 } ::numericLine
 
-4 8 vector :consoleFlags
-{ let 0 :seq 64 1 vector :old 64 1 vector :reply |
+6 8 vector :consoleFlags
+{ line let 0 :seq 64 1 vector :old 64 1 vector :reply |
   { :send rx tx count let rx 3 @ :op rx 8 @ :n 0 :id |
     count 64 != rx len 64 != | tx len 64 != | rx elementBytes 1 != | tx elementBytes 1 != |
     rx address tx address 64 + < tx address rx address 64 + < & | { | 0 send<- } if
@@ -73,9 +73,13 @@
     op switch
       1 { | " T0/2 ECHO LINE" nl +$ prompt +$ tx putText }
       2 { | rx tx count id echoRecord drop }
-      3 { | rx tx n consoleFlags 0 @ { | consoleFlags 0 @ () } { | numericLine } ifelse }
+      3 { | rx tx n line { | line () } { | numericLine } ifelse }
       { | 0 send<- }
     end ()
     id :seq rx old copyRecord tx reply copyRecord 64
   }
+} ::recordSession
+// A line service may wrap the entire record, including framing and replay.
+{ let consoleFlags 0 @ :line |
+  line consoleFlags 4 @ = line 0 != & { | consoleFlags 5 @ () } { | line recordSession } ifelse
 } ::session

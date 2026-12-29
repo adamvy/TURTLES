@@ -4,6 +4,7 @@ d=out/backend-lab
 mkdir -p "$d"/tests
 cp build.* pack.py entry.S prelude.t0 memory.t0 handoff.t0 main.t0 cpu-linux.sh net.t0 net-ping.t0 wifi-msg.t0 wifi-completion.t0 dma-page.t0 gs101-s2.t0 wifi-{join,data,flow,bss,station,control}.t0 "$d/"
 cp -r src "$d/"
+cat wifi-backing.t0 >>"$d/prelude.t0"
 cp tests/{cpu.py,tree.py,screen.py,enter.S,station*.t0,backend*.t0,complete*.t0} "$d/tests/"
 sed -n '1,/^} ::shadowMap/p' tests/dma.t0 >"$d/tests/shadow.t0"
 sed -n "1,5p;29,37p;/^1024 4 vector :wireOut/p;/^{ stale let /,/^} ::exchangeFixture/p" tests/station.t0 >"$d/tests/shared.t0"

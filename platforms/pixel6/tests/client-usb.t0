@@ -1,0 +1,15 @@
+{ | audioProfile 63 = audioBoard 0 @ 131842 = & audioBoard 1 @ 65536 = &
+  audioBoard 2 @ & audioBoard 3 @ & audioBoard 4 @ & audioBoard 8 @ &
+  wifiNodes 11 @ 2 = & bootEL 1 = bootEL 2 = | &
+} ::clientReady
+{ :done rx tx n let 0 :s |
+  n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  rx 12 n bytes$ " .info" =$ {
+    | tx 0 bootEL >$ " /" +$ audioProfile >$ +$ " /" +$ audioRoutes >$ +$
+    " /" +$ audioBoard 0 @ >$ +$ " /" +$ audioBoard 1 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .caps" =$ ! clientReady ! | { | tx 2 " unavailable" message done<- } if
+  client { i | i audioQuery } discoverAudio :s
+  tx 0 s >$ " /" +$ client 1 @ >$ +$ " /" +$ client 2 @ >$ +$
+  " /" +$ client 3 @ >$ +$ " /" +$ client 4 @ >$ +$ " /" +$ client 5 @ >$ +$ message
+} consoleFlags 0 :@

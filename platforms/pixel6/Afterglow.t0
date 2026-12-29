@@ -1,0 +1,361 @@
+// AFTERGLOW   /   TURTLES T0   /   180 x 360
+// Every table below is built in the guest. 512 angular steps, Q10 sine.
+512 0 []WithValue :sines
+{ let 0 :yy 1000000 :xx |
+  0 511 { i |
+    yy 1024 * 1000000 / sines i :@
+    xx 999925 * yy 12272 * - 1000000 /
+    yy 999925 * xx 12272 * + 1000000 / :yy :xx
+  } for
+} ()
+{ a | sines a 65536 + 512 mod @ } ::sn
+{ a | sines a 65664 + 512 mod @ } ::cs
+{ a r | a sn r * 1024 / } ::wave
+{ a b i n | b a - i * n / a + } ::mix
+{ bands size let bands len 1 - :last |
+  size { i let i last * size 1 - / last 1 - min :j
+    bands j @ :u bands j 1 + @ :v i last * j size 1 - * - :k |
+    u 0 @ v 0 @ k size 1 - mix
+    u 1 @ v 1 @ k size 1 - mix
+    u 2 @ v 2 @ k size 1 - mix rgb
+  } []WithFn
+} ::ramp
+{ cols | 0 cols len 1 - { i | 0 i width 1 cols i @ rect } for } ::wash
+6 4 24 rgb :night
+255 255 246 rgb :snow
+255 103 137 rgb :rose
+100 255 246 rgb :ice
+{ x y r col |
+  x r - y r 2 * 1 + 1 col rect
+  x y r - 1 r 2 * 1 + col rect
+  x y snow pset
+} ::flare
+{ t count h | 0 count { i let i 97 * t i 3 mod 1 + * 6 / + width mod :x
+    i 259 * i i * 17 * + 79 + 997 mod h * 997 / :y
+    t 5 * i 113 * + sn :l |
+    l 990 > i 7 mod 0 = & { | x y 2 15 flare }
+    { | x y l 850 > { | snow } { | l 200 > { | 15 } { | 13 } ifelse } ifelse pset } ifelse
+  } for
+} ::stars
+
+// A custom seven-column typeface. Turn scanline masks into spans once at boot.
+[ [ 127 127 28 28 28 28 28 28 28 ]
+  [ 99 99 99 99 99 99 99 127 62 ]
+  [ 126 127 99 99 126 124 110 103 99 ]
+  [ 96 96 96 96 96 96 96 127 127 ]
+  [ 127 127 96 126 126 96 96 127 127 ]
+  [ 63 127 96 126 127 3 3 127 126 ]
+  [ 62 127 99 99 127 127 99 99 99 ]
+  [ 127 127 96 126 126 96 96 96 96 ]
+  [ 63 127 96 96 111 99 99 127 62 ]
+  [ 62 127 99 99 99 99 99 127 62 ]
+  [ 99 99 99 99 107 107 127 127 54 ] ] :letters
+[ 0 1 2 0 3 4 5 ] :mast
+[ 6 7 0 4 2 8 3 9 10 ] :caption
+[ [ 255 255 255 ] [ 154 248 255 ] [ 54 145 241 ] [ 64 52 164 ] [ 177 206 255 ]
+  [ 255 255 255 ] [ 255 129 162 ] [ 249 53 125 ] [ 133 15 120 ] [ 250 151 210 ] ] 27 ramp :chrome
+{ glyph let 0 :start 0 :span |
+  [ 0 8 { y |
+    0 7 { x |
+      glyph y @ 64 2 x ^ / 1 max / 2 mod x 7 < &
+      { | span 0 = { | x :start } if span++ }
+      { | span 0 > { | [ start y span ] 0 :span } if } ifelse
+    } for
+  } for ]
+} ::runs
+letters { g | g runs } map :font
+{ t |
+  0 6 { i let 0 28 t i 3 * - - max :enter 0 t 189 - i 3 * - max :leave
+    4 i 23 * + :x 51 t 3 * i 15 * + 3 wave + enter enter * 3 / - leave leave * 3 / - :y
+    font mast i @ @ :glyph |
+    y -48 > { |
+      glyph { r let r 1 @ 3 * :v x r 0 @ 3 * + 6 + v 4 / - :u r 2 @ 3 * :w |
+        u 3 - y v + 2 - w 5 + 9 night rect
+        u 2 - y v + 2 + w 2 + 4 85 29 122 rgb rect
+      } do
+      glyph { r let r 1 @ 3 * :v x r 0 @ 3 * + 6 + v 4 / - :u r 2 @ 3 * :w |
+        0 2 { j | u y v + j + w 1 chrome v j + @ rect } for
+        u y v + 1 3 201 246 255 rgb rect
+      } do
+      t 80 mod i 8 * - abs 4 < { | x 9 + y 4 ice flare } if
+    } if
+  } for
+} ::title
+{ y c |
+  0 8 { i | font caption i @ @
+    { r | 26 i 15 * + r 0 @ + y r 1 @ + r 2 @ 1 c rect } do
+  } for
+} ::subtitle
+
+// The sun and its reflection. The water has a second, faster capillary wave.
+[ [ 13 8 47 ] [ 47 20 100 ] [ 144 36 128 ] [ 244 68 101 ] [ 255 158 82 ]
+  [ 252 101 105 ] [ 119 31 120 ] [ 48 21 90 ] [ 18 11 55 ] [ 6 4 24 ] ] height ramp :dawn
+[ [ 255 255 218 ] [ 255 233 140 ] [ 255 142 60 ] [ 255 73 93 ] ] 104 ramp :solar
+[ [ 253 192 136 ] [ 255 115 124 ] [ 171 56 136 ] [ 86 33 115 ] [ 21 12 58 ] ] 148 ramp :lit
+[ [ 255 252 187 ] [ 255 221 103 ] [ 255 154 78 ] [ 235 87 107 ] [ 74 30 93 ] [ 17 11 49 ] ] 148 ramp :gold
+{ radius |
+  radius 2 * 1 + { i let radius :x i radius - :y |
+    { | x x * y y * + radius radius * > } { | x-- } while x
+  } []WithFn
+} ::widths
+51 widths :sunw
+{ t let 152 t 7 / + :y |
+  0 102 { i let sunw i @ :w y i + 51 - :v |
+    i 43 < i 9 mod 9 i 15 / - < | { | 90 w - v w 2 * 1 + 1 solar i @ rect } if
+  } for
+} ::sunset
+{ t let 0 :x 0 :q 0 :w |
+  0 147 { i |
+    i 67 * t 6 * - 13 wave i 29 * t 3 * + 8 wave + :q
+    89 q + i 17 * t 5 * - i 5 / wave + :x
+    51 i 5 / - q + :w
+    0 212 i + width 1 dawn i 212 + @ rect
+    x w - 212 i + w 2 * 1 lit i @ rect
+    x 8 + w 2 / - 212 i + w 1 gold i @ rect
+    0 4 { j let i 73 * j 137 * + t 3 * + width mod :u |
+      u 212 i + j 4 * 2 + 1 dawn i 212 + j 5 * - @ rect
+    } for
+    i 7 mod 0 = i 104 < & { | x q - 212 i + 2 q 2 / + 1 snow rect } if
+  } for
+} ::sea
+{ t speed col n base floor let 0 :a 0 :h |
+  0 width 1 - { x |
+    x 2 * n + t speed * 6 / + :a
+    a 21 wave a 3 * 10 wave + a 11 * 4 wave + a 31 * 2 wave +
+    x 90 - abs 2 / + base + :h
+    x floor h - 1 h col rect
+  } for
+} ::ridge
+{ t |
+  dawn wash t 132 146 stars t sunset
+  t 1 163 44 114 rgb 128 0 212 ridge
+  t 2 85 28 94 rgb 400 -7 212 ridge
+  t 3 38 15 74 rgb 338 -14 212 ridge
+  t sea
+  t title
+  t 48 >= t 198 < & { | 94 night subtitle 93 snow subtitle } if
+} ::daybreak
+// Glass transit. Rings move down a twisting rail with a travelling pulse.
+[ [ 30 9 63 ] [ 95 29 166 ] [ 251 45 139 ] [ 255 153 100 ] [ 255 241 132 ]
+  [ 70 255 251 ] [ 39 124 255 ] [ 104 43 213 ] [ 247 60 185 ] [ 253 65 106 ]
+  [ 255 189 117 ] [ 151 255 244 ] [ 38 165 255 ] [ 108 51 218 ] [ 30 9 63 ] ] 256 ramp :prism
+[ [ 12 7 34 ] [ 47 16 88 ] [ 88 14 96 ] [ 35 22 96 ]
+  [ 20 84 141 ] [ 35 22 96 ] [ 89 15 98 ] [ 47 16 88 ] [ 12 7 34 ] ] 256 ramp :rim
+544 0 []WithValue :radii
+{ let 7600 :r | 0 543 { i | r 1000 / radii i :@ r 10070 * 10000 / :r } for } ()
+16 0 []WithValue :vx
+16 0 []WithValue :vy
+{ t let 90 t 3 * 32 wave + :cx 180 t 4 * 56 wave + :cy
+    0 :x 0 :y 0 :u 0 :v 0 :p 0 :r 0 :phase 0 :ink 0 :shade |
+  night cls
+  0 153 { i let i 139 * t + :a i 57 * t 3 * + 222 mod :j j j * 240 / :d |
+    cx a 40 + sn d * 1024 / + cy a cs d * 1024 / + i 3 mod 2 + 11 + pset
+  } for
+  0 33 { i |
+    i 16 * t 2 * 16 mod + :p
+    radii p @ :r
+    p t 2 * - 62 wave t + p 3 / + :phase
+    p t 3 * - 1024 + 256 mod :shade
+    cx r 2 * t 3 * + 39 wave r * 160 / + :x
+    cy r t 4 * - 63 wave r * 130 / + :y
+    x phase cs r * 1024 / + :u
+    y phase sn r * 800 / + :v
+    0 15 { k let k 1 + 32 * phase + :a
+      x a cs r * 1024 / + :nx y a sn r * 800 / + :ny |
+      i 0 > { |
+        vx k @ vy k @ nx ny rim shade @ line
+        k 4 mod 0 = { | vx k @ vy k @ nx ny prism shade k 8 * + 256 mod @ line } if
+      } if
+      prism shade k 3 * + 256 mod @ :ink
+      p 230 < p t 2 * - 1024 + 32 mod 0 = & { | rim shade @ :ink } if
+      u v nx ny ink line
+      p 359 > { |
+        u 1 + v nx 1 + ny ink line
+        k 4 mod 0 = { | nx ny r 58 / snow disc } if
+      } if
+      nx vx k :@ ny vy k :@ nx :u ny :v
+    } for
+  } for
+  0 48 { j let j 57 * t 5 * + 544 mod :z
+      radii z @ :d j 219 * t + :a a cs :co a sn :si d d 8 / - :endp |
+    cx co d * 1024 / + cy si d * 1024 / +
+    cx co endp * 1024 / + cy si endp * 1024 / + prism j 5 * @ line
+  } for
+  cx cy 6 night disc
+  cx cy 3 ice flare
+} ::transit
+
+// Pearl engine. A deforming (2,3) torus knot, rotated about two axes,
+// then perspective-projected. Lists in 256 depth buckets sort the beads.
+[ [ 181 35 165 ] [ 245 44 115 ] [ 255 117 38 ] [ 255 222 86 ] [ 31 255 201 ]
+  [ 31 196 255 ] [ 87 86 236 ] [ 181 35 165 ] ] 256 ramp :jewel
+[ [ 67 15 97 ] [ 117 14 82 ] [ 159 33 59 ] [ 193 72 53 ] [ 11 106 128 ]
+  [ 30 49 152 ] [ 53 23 117 ] [ 67 15 97 ] ] 256 ramp :metal
+[ [ 247 138 255 ] [ 255 149 210 ] [ 255 208 121 ] [ 255 253 180 ] [ 144 255 225 ]
+  [ 123 248 255 ] [ 157 183 255 ] [ 247 138 255 ] ] 256 ramp :shine
+[ [ 9 4 31 ] [ 11 9 40 ] [ 23 11 66 ] [ 26 14 70 ] [ 12 7 40 ] [ 6 3 25 ] ] height ramp :void
+[ [ 22 14 67 ] [ 25 31 89 ] [ 45 67 138 ] [ 29 130 174 ] [ 65 239 249 ] ] 33 ramp :stream
+{ t let 0 :x 0 :y 0 :z 0 :a 0 :b |
+  void wash t 213 height stars
+  0 31 { j |
+    0 40 { i |
+      i 9 * 2 / :x
+      i 12 * j 7 * + t 2 * + :a
+      i 9 * j 5 * - t 3 * - :b
+      130 a 77 wave + b 45 wave + j 5 * + :y
+      i 0 > { | x 5 - z x y stream j @ line } if
+      y :z
+    } for
+  } for
+} ::silk
+256 -1 []WithValue :head
+128 0 []WithValue :link
+128 0 []WithValue :px
+128 0 []WithValue :py
+{ t let t 2 * sn :ca t 2 * cs :sa t 3 * sn :sb t 3 * cs :cb
+   90 t 3 * 7 wave + :cx 180 t 4 * 32 wave + :cy
+   0 :a 0 :b 0 :r 0 :x 0 :y 0 :z 0 :u 0 :v 0 :w 0 :j
+   0 :i 0 :h 0 :d 0 :k 0 :m |
+  t silk
+  0 255 { q | -1 head q :@ } for
+  0 127 { q |
+    q 512 * 128 / :a
+    a 3 * t 2 * + :b
+    58 b 26 wave + :r
+    a 2 * r wave :x
+    a 2 * 128 + r wave :y
+    b 128 + 36 wave :z
+    ca x * sa z * + 1024 / :u
+    ca z * sa x * - 1024 / :w
+    cb y * sb w * - 1024 / :v
+    sb y * cb w * + 1024 / :z
+    335 z - :d
+    cx u 286 * d / + px q :@
+    cy v 392 * d / + py q :@
+    z 128 + :j
+    head j @ link q :@ q head j :@
+  } for
+  32 224 { layer |
+    head layer @ :i
+    13 layer 128 - 17 / + :r
+    r 4 / :k r 7 * 10 / :m
+    { | i 0 >= } { |
+      px i @ :x py i @ :y
+      i 256 * 128 / t 2 * + 256 mod :h
+      x y r 1 + night disc
+      x y r metal h @ disc
+      x k - y k - m jewel h @ disc
+      x k - y k 2 * - k 1 + shine h @ disc
+      x k 2 * - y k - k 2 / snow disc
+      i 8 mod 0 = { | x k - y k 2 * - k 1 + snow flare } if
+      link i @ :i
+    } while
+  } for
+} ::pearl
+
+// The outer shore. A tilted ring system in two passes around the planet.
+[ [ 4 3 27 ] [ 16 9 58 ] [ 48 23 101 ] [ 134 40 141 ] [ 240 77 125 ]
+  [ 255 165 105 ] [ 209 50 126 ] [ 53 24 101 ] [ 12 6 52 ] ] height ramp :space
+[ [ 255 255 211 ] [ 255 191 145 ] [ 240 82 133 ] [ 157 57 154 ]
+  [ 76 39 142 ] [ 52 28 115 ] [ 78 39 116 ] ] 120 ramp :atmo
+[ [ 255 239 157 ] [ 236 108 131 ] [ 142 50 138 ] [ 64 26 114 ]
+  [ 36 19 83 ] [ 24 12 68 ] [ 52 22 99 ] ] 120 ramp :dust
+[ [ 22 12 72 ] [ 130 32 129 ] [ 255 144 104 ] [ 255 220 157 ] [ 252 99 152 ]
+  [ 93 53 177 ] [ 61 46 119 ] [ 206 130 209 ] [ 254 239 186 ] ] 32 ramp :rings
+[ [ 255 76 154 ] [ 179 47 192 ] [ 92 69 207 ] [ 47 119 217 ] [ 71 247 247 ] ] 150 ramp :wire
+[ [ 110 32 113 ] [ 51 20 105 ] [ 21 15 78 ] [ 11 9 57 ] [ 4 4 28 ] ] 150 ramp :abyss
+37 0 []WithValue :vxg
+37 0 []WithValue :vyg
+53 widths :globe
+{ cx cy t side let t 17 wave 37 + :angle 0 :x 0 :y 0 :a 0 :u 0 :v 0 :s 0 :c 0 :w |
+  0 31 { j |
+    j 17 < j 20 > | j 26 != & j 28 != & {
+      | 62 j + :w rings j @ :c
+      0 40 { k |
+        k 256 * 40 / side + :a
+        a cs w * 1024 / :s
+        cx s + :x cy a sn w * 5120 / + s angle * 100 / - :y
+        k 0 > { | u v x y c line u v 1 + x y 1 + c line } if
+        x :u y :v
+      } for
+    } if
+  } for
+} ::orbit
+{ x y t let 0 :w 0 :v 0 :u 0 :j |
+  x y t 256 orbit
+  x y 54 255 171 171 rgb disc
+  0 106 { i |
+    globe i @ :w y 53 - i + :v
+    i i 23 * 3 wave + i 71 * 2 wave + 5 + :j
+    x w - v w 2 * 1 + 1 dust j @ rect
+    w 3 * 2 / i 63 * t 3 * + 3 wave + w i * 105 / - :u
+    x w - v u 2 w * min 1 atmo j @ rect
+    x w - v w 7 / 1 + 1 atmo i 2 / @ rect
+  } for
+  x y t 0 orbit
+  x 82 - y 82 t 17 wave 37 + * 100 / + 2 snow flare
+  x 54 + y 77 - 6 15 disc
+  x 56 + y 78 - 5 2 disc
+} ::saturn
+240 0 []WithValue :depths
+{ let 5000 :d | 0 239 { i | d 1000 / depths i :@ d 10152 * 10000 / :d } for } ()
+{ t let 0 :r 0 :z 0 :x 0 :y 0 :u 0 :v 0 :p 0 :h 0 :c
+    t 3 * 22 wave :s 0 :q |
+  0 149 { i | 0 210 i + width 1 abyss i @ rect } for
+  0 14 { i |
+    i 16 * t 16 mod + :p
+    depths p @ :z
+    z 4 - 149 min :r
+    wire r @ :c
+    0 36 { j |
+      j 18 - z 7 + * 4 * 10 / :q
+      90 q + s z * 60 / + :x
+      q q * 150 / 58 min :h
+      t 3 * p 2 * - j 12 * + 13 wave 18 + h * 100 / :h
+      208 z + h - :y
+      i 0 > {
+        | vxg j @ vyg j @ x y c line
+          u v x y c line
+      } if
+      x :u y :v
+      x vxg j :@ y vyg j :@
+    } for
+  } for
+} ::terrain
+{ t let 67 t 5 / + :x 129 t 2 * 14 wave + :y |
+  space wash t 194 207 stars
+  0 3 { i let t i 59 * + 250 mod :n 278 n 3 * - :u n 2 * 18 - :v |
+    u v u 28 + v 11 - 15 line u v u 9 + v 3 - snow line
+  } for
+  x y t saturn
+  t 3 129 38 125 rgb 32 -13 210 ridge
+  t 5 45 16 83 rgb 189 -26 210 ridge
+  t terrain
+} ::horizon
+
+// Twelve-pixel Venetian blinds with a pair of travelling coloured edges.
+{ k dir let 0 :x 0 :a 0 :y |
+  0 14 { j |
+    j 12 * :x
+    j 7 - abs 11 * :a
+    k 40 * a - :y
+    dir { |
+      x 0 12 y night rect
+      x y 12 2 rose rect
+      x y 2 + 12 1 ice rect
+    } {
+      | x 360 y - 12 y night rect
+        x 358 y - 12 2 ice rect
+        x 357 y - 12 1 rose rect
+    } ifelse
+  } for
+} ::shutter
+{ n let n 75 + 960 mod :f f 240 mod :t f 240 / :act |
+  act 0 = { | t daybreak } if
+  act 1 = { | t transit } if
+  act 2 = { | t pearl } if
+  act 3 = { | t horizon } if
+  t 12 < { | 12 t - 0 shutter } if
+  t 228 >= { | t 227 - 1 shutter } if
+  show
+} ::afterglow

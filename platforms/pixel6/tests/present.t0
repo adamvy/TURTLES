@@ -1,0 +1,10 @@
+// Dedicated test guest. Guard one extra pair at each end of the destination.
+0 8 vector :band 0 8 vector :both
+imageBase 268435456 + 777602 8 both view &
+both address 8 + 777600 8 band view &
+both present4 ! & 0 8 vector present4 ! &
+0 4 vector :testCanvas imageBase 1183744 + 64800 4 testCanvas view &
+{ v | 0 64799 { i | i v i :@ } for } ::paintSequence
+&paintSequence compileTree
+testCanvas paintSequence
+band present4 &

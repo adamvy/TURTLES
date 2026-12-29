@@ -1,0 +1,52 @@
+// A user-defined scalar with the same bits as a moving reference.
+{ a b self | a Integer as b - self as } copyBits typeMethods :reverse
+// The child mutates its parent. The parent's inc slot closes the cycle.
+{ let 40 :count " Tur" " tles" +$ :name 0 :inc |
+  { let 1 :step | { | count step + :count inc } } () :inc
+  [ inc { | count } { | name } name ]
+} ::typedCounter
+{ v width last |
+  v type Vector = v elementBytes width = & v len 3 = &
+  v 0 @ 17 = & v 1 @ 0 = & v 2 @ last = & v 2 @ type Integer = &
+} ::typedWidth
+{ :fail let 8192 wordSpace :src 8192 wordSpace :dst 6 0 []WithValue :roots
+    roots src dst systemHeap :heap " fixed" :literal 0 :bits 0 :retired 0 :expected
+    { let typedCounter :a [ 3 1 vector 3 2 vector 3 4 vector 3 8 vector ] :raw |
+      a roots 0 :@ a roots 1 :@ a Integer as roots 2 :@ raw roots 3 :@ literal roots 4 :@ a reverse as roots 5 :@
+      0 3 { i | 17 raw i @ 0 :@ -1 raw i @ 2 :@ } for
+      a Integer as raw 3 @ 2 :@ 1
+    } :build
+    { let roots 0 @ :a a 0 @ :inc roots 3 @ :raw heap .active :live |
+      a type Array = a roots 1 @ = & a live inSpace &
+      inc type Block = & inc live inSpace & inc () inc = & a 1 @ () expected = &
+      a 2 @ () a 3 @ = & a 3 @ type String = & a 3 @ live inSpace &
+      a 3 @ " Turtles" =$ & roots 4 @ literal = & roots 4 @ type String = &
+      roots 5 @ type reverse = & roots 5 @ 1 + Integer as bits 1 - = &
+      roots 2 @ type Integer = & roots 2 @ bits = &
+      raw 0 @ 1 255 typedWidth & raw 1 @ 2 65535 typedWidth &
+      raw 2 @ 4 4294967295 typedWidth & raw 3 @ 8 bits typedWidth &
+      expected 41 = { | inc a 9 :@ } if
+      roots 1 @ 9 @ inc = &
+    } :check |
+  src build withArena ! { | 0 fail<- } if
+  roots 0 @ Integer as :bits
+  41 42 { n |
+    n :expected heap .active :retired
+    roots heap .collect ! { | 0 fail<- } if
+    heap .active retired = retired spaceUsed | { | 0 fail<- } if
+    2 retired len 1 - { i | -1 retired i :@ } for
+    heap .active check withArena ! { | 0 fail<- } if
+  } for 1
+} ::typedCheck
+typedCheck &
+&typedCheck compileTree &typedCounter compiled? & &typedCheck compiled? & typedCheck &
+
+// A stationary container or parent cannot quietly acquire a new heap edge.
+{ let [ 0 ] :box 0 :s [ box ] :r 1024 wordSpace :a
+    r a 1024 wordSpace systemHeap :heap |
+  a { | " a" " b" +$ box 0 :@ 1 } withArena !
+  a { | [ 1 ] :s 1 } withArena ! & box 0 @ ! & s ! &
+  a { | integerAdd copyBits typeMethods reverse initType 1 } withArena ! &
+  44 reverse as 2 + Integer as 42 = &
+} ::guarded
+guarded & &guarded compileTree guarded &

@@ -1,0 +1,47 @@
+// Oriole low-latency-playbackP, TDM_0_RX Mixer EP2, BIND2 (271).
+// The digital path and amplifier enable are independent. No amplifier writes.
+{ cmd seq on |
+  cmd len 11 = cmd elementBytes 1 = & on 0 = on 1 = | & {
+    | 0 cmd 0 :@ seq cmd 1 :@ 11 cmd 2 :@ 0 cmd 3 :@
+    15 cmd 4 :@ 1 cmd 5 :@ 0 cmd 6 :@ 0 cmd 7 :@
+    1 cmd 8 :@ 0 cmd 9 :@ on cmd 10 :@ 1
+  } { | 0 } ifelse
+} ::bindSpeaker
+8 8 vector :streamLog
+{ :stop h pcm ctrl up down signal nap poll let 28 1 vector :cmd 10 1 vector :source
+    11 1 vector :route 4096 4 vector :silence 0 :t 0 :rc |
+  h pcm soundRoom 4096 != pcm len 4096 != | h 21 @ | h 22 @ | { | 0 stop<- } if
+  // aoc_alsa_pcm prepare advances tx to the next ring boundary. Fill it
+  // with silence first, so any data made available to the DSP is defined.
+  h pcm silence soundWrite ! { | 0 stop<- } if
+  1 streamLog 0 :@ cmd 0 1 soundSetup ! { | 0 stop<- } if
+  2 setupLog 0 :@
+  ticks :t ctrl up down cmd 16 signal nap soundRequest :rc
+  ticks t - 1000000 * tickRate / setupLog 1 :@
+  ctrl 12 @ setupLog 2 :@ ctrl 13 @ setupLog 3 :@
+  ctrl 19 @ setupLog 4 :@ ctrl 20 @ setupLog 5 :@
+  rc ! { | ctrl up inspectResponse 0 stop<- } if
+  3 setupLog 0 :@ h 19 @ streamLog 1 :@ h 20 @ streamLog 2 :@
+  route 1 1 bindSpeaker ! { | 0 stop<- } if
+  ctrl up down route 16 signal nap soundRequest ! { | ctrl up inspectResponse 0 stop<- } if
+  2 streamLog 0 :@ ticks :t
+  h pcm { :fail on |
+    source 3 on - 1 on soundSource ! { | 0 fail<- } if
+    ctrl up down source 16 signal nap soundRequest ! { | ctrl up inspectResponse 0 fail<- } if
+    on { | 3 streamLog 0 :@ } { | 4 streamLog 0 :@ } ifelse 1
+  } poll playScore :rc
+  ticks t - 1000000 * tickRate / streamLog 3 :@
+  rc ! { | 0 stop<- } if
+  route 4 0 bindSpeaker ! { | 0 stop<- } if
+  ctrl up down route 16 signal nap soundRequest ! { | ctrl up inspectResponse 0 stop<- } if
+  5 streamLog 0 :@
+  h 20 @ streamLog 4 :@ h 22 @ streamLog 5 :@ h 19 @ streamLog 6 :@ rc
+} ::testStream
+{ :stop h pcm ctrl up down nap let 0 4 vector :bell |
+  bellReady ! ctrl 8 @ | ctrl 10 @ 64 != | ctrl 17 @ 64 != |
+  ctrl 12 @ ctrl 13 @ != | ctrl 19 @ ctrl 20 @ != | { | 0 stop<- } if
+  392822816 1 4 bell view ! { | 0 stop<- } if
+  &soundWrite compileTree
+  h pcm ctrl up down { irq | bell irq signalPlayback } nap
+    { idle | idle { | 2000 settle } { | 1 } ifelse consoleFlags 1 @ () & } testStream
+} ::scoreCheck

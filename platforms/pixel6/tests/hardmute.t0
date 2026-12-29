@@ -1,0 +1,19 @@
+// Inspect only the right speaker DSP during digital and hardware mute.
+// Return 1 healthy, 68 lost mute, 69 limiter alarm, 70 low VMON.
+{ :done n read let 1 41943916 read () :low |
+  low firstState n 1 + :@ 1 41943900 read () performance n :@
+  1 24576 read () 16376 bitAnd 9848 != 1 8228 read () 16 bitAnd 16 != |
+  { | 68 done<- } if
+  1 41943904 read () 1 41943908 read () | 1 41943912 read () |
+  1 41943640 read () | 1 41943644 read () |
+  { | 69 done<- } if
+  low { | 70 done<- } if 1
+} ::checkMuted
+{ :stop let ticks :base 0 :rc |
+  1 4 { n |
+    n 1 > { | 5000 settle ! { | 71 stop<- } if } if
+    ticks base - 1000000 * tickRate / 1 + clockTrace n 4 + :@
+    n &ampRead checkMuted :rc rc 1 != { | rc stop<- } if
+    noFault ! { | 72 stop<- } if
+  } for 1
+} ::watchMuted

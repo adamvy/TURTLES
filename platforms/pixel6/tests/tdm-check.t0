@@ -1,0 +1,3 @@
+24000 4 vector :tdmBank
+{ right reg | tdmBank reg 4 / @ } ::inputRead
+{ right reg val | val tdmBank reg 4 / :@ } ::inputWrite

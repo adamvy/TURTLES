@@ -1,34 +1,94 @@
-# Smaller ARM bootstrap (deferred)
+# Smaller ARM bootstrap
 
-The mobile interpreter contains 3,336 lines of ARM. The 352-line compiler.t0
-already translates instruction pairs to AArch64. It still depends on core.s
-to read T0 source and construct those pairs. Moving that work into T0 is a
-separate project. Keep the current runtime for audio and Afterglow.
+The T0 reader finds byte spans for words, comments and literals. The T0
+binder turns dictionary misses into instruction pairs and publishes paired
+names. The T0 compiler translates instruction pairs to AArch64. ARM owns
+dictionary storage, exact lookup, lexical slots, block construction and
+the final choice between emitting an instruction and executing it now.
 
-## Where to start
+## Bootstrapping the binder and reader
 
-1. Try library definitions for %, &&, ||, indexOf and []WithFn. Match %
-   to signed division by 100, use ifelse for truth values, mirror indexOf$
-   using raw equality and append one callback result per iteration. Check
-   empty and negative lengths, extra stack effects and early returns. These
-   candidates cover 99 assembly lines and 336 bytes in the mobile3 baseline.
-   Remove their primitive entries only after comparing both execution modes.
-2. Move string traversal, array conveniences and number formatting in small
-   batches. Keep a byte cursor for UTF-8 and consume one byte for an invalid
-   sequence, returning U+FFFD. Exercise signed minima, overflow and errors.
-3. Move the front end into a reader closure over source, cursor and output.
-   Give it the same binding and special-word rules. Compare its instruction
-   pairs, lookup identity and diagnostics against the current front end.
-   Prefer a relocatable instruction-pair image prepared at build time for
-   this reader. Boot it on the existing interpreter and have it read itself.
-   This avoids maintaining a second parser in ARM.
+The build records pairs of 16-bit byte offsets for binder.t0 and reader.t0.
+Keep their combined seed below 64 KiB. Use ASCII words, whitespace and
+standalone `//` comments. The only unbound seed words can be decimal integers.
+The VM executes the seed with its own bindings. It passes five handler
+addresses to the binder factory and saves the two resulting closures.
+It runs the reader factory once to obtain `readSpan`. That closure reads everything from
+the prelude onwards, including nested eval. It returns three offsets and
+clears its input reference before returning. Calls must be sequential.
+
+`nextRune` decodes a scalar and advances the byte cursor together. Invalid
+UTF-8 consumes one byte and yields U+FFFD. EOF yields -1 and the byte length.
+The prelude implements `nextCharPos` by discarding the scalar. Run
+`sh build.sh tests/reader.t0` to rebuild the reader from its own source,
+check spans and measure warmed allocation before and after compileTree.
+
+## Resolving names
+
+Exact lexical and dictionary entries win even for number-like names. On a
+miss the T0 binder returns one handler and operand. A bare unknown word
+retains the original string for late lookup. A method still expands through
+the current `()` twice. Numeric syntax uses the same overflow check and error
+path as `parseInt`. `slice$` takes a string and two clamped byte offsets.
+
+`value name bindAction` installs one callable binding, just as `const`
+installs one literal. The seed captures both primitives before user code
+runs. The first ordinary source words are `::readSpan ::makeReader`.
+For each `::` the following closure installs two entries for the same value.
+
+```t0
+{ value name | value name bindAction value amp name +$ const }
+```
+
+Run `sh build.sh tests/names.t0` separately because it rebinds `42`.
+
+## Event lifetime
+
+Create the heap and runner once. In this example from tests/system.t0 the
+only reference to the next block is on the operand stack during collection.
+
+```t0
+[ ] :noSlots
+noSlots 8192 wordSpace 8192 wordSpace systemHeap :world
+noSlots world 65536 events :runEvent
+{ | 7 { x | { y | x y + } } () } runEvent ()
+35 swap runEvent () 42 = &
+```
+
+The final `&` combines the result with the boot checks. The threshold here
+is one full space (8192 words), so the second event collects before calling
+the block that captured 7.
+`events` preserves the block's stack effect. The console uses `turns` for
+events returning one success flag. Each event must fit without collecting
+during a call. A failed turn does not undo mutations. Collection failure
+halts the VM.
+
+`systemHeap` traces the registered array, the operand stack, and the binding
+and literal cells published since heap creation. Compiled callers read the
+updated cells. Shared lexical frames, closures, strings, arrays and owned
+vectors can move. The type of each value supplies its copy method.
+`value type` returns the type closure. `value T as` keeps the bits and
+changes their interpretation.
+An `Integer` equal to an old address stays unchanged. Packed vector elements
+are raw bits.
+
+Mutate managed objects inside events. Keep the runner and root array
+stationary. The collector does not search arbitrary stationary containers
+or active callers' locals. Parse, publish bindings and install code between
+events. Definitions, machine code, borrowed views and hardware buffers stay
+in place. Keep type closures and all their captures stationary too. `as`
+rejects a type in the active allocation scope. `initType` checks both
+closures before publishing their fields.
+
+Run `sh build.sh tests/system.t0` for stack and binding relocation, and
+`sh build.sh tests/typed-gc.t0` for cycles, aliases and publication checks.
+`python3 tests/roundtrip.py --stress` measures stationary growth in the
+framed console over QEMU serial.
 
 ## Boundaries and measurements
 
-About 1,126 of core.s's 1,601 lines are reader, dictionary and builder work.
-About 290 are frames and dispatch, and 185 are errors and tables. Keep the
-execution stack, arena, machine access and publication of executable code
-in ARM initially. Preserve lexical captures, named returns, late definition
+Keep continuation transfer, machine access and executable publication in
+ARM initially. Preserve lexical captures, named returns, late definition
 invalidation, i[ and eval, onOp and onWord, and compileTree fallback.
 Run interpreted and compiled tests at EL1 and EL2 for each batch. Record
 ARM and T0 line deltas, image and generated bytes, arena and heap use,

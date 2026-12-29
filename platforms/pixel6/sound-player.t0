@@ -1,0 +1,29 @@
+// A run owns its playback ring until source-off. Keep state outside runFrames.
+// Display callback currently draws only to the CPU canvas, never the panel.
+6 8 vector :clockState 6 8 vector :performance
+0 4 vector :canvas
+imageBase 1183744 + 64800 4 canvas view &
+{ n |
+  n afterglow performance 1 @ 1 + performance 1 :@
+  performance 2 @ canvas n 3791 * 64800 mod @ + 4294967295 bitAnd performance 2 :@ 1
+} ::sceneReady
+{ :stop h pcm toggle poll let 0 :epoch 0 :status 0 :on 0 :us 0 :prior |
+  h pcm clockState 0 resetConcert ! { | 0 stop<- } if
+  ticks :epoch 1 :status
+  0 12000 0 { n let arenaLeft :before |
+    status 1 = {
+      | ticks epoch - 1000000 * tickRate / :us
+      performance 1 @ :prior
+      h pcm clockState us &sceneReady pumpConcert :status
+      n 0 = status 1 = & {
+        | 1 toggle () :on on ! { | -6 :status } if
+      } if
+      status 1 = {
+        | prior performance 1 @ = poll () ! us 20000000 >= | { | -7 :status } if
+      } if
+      before arenaLeft - performance 3 @ > { | before arenaLeft - performance 3 :@ } if
+    } if
+  } runFrames
+  status performance 0 :@ us performance 4 :@ clockState 5 @ performance 5 :@
+  on { | 0 toggle () } { | 0 } ifelse
+} ::playScore

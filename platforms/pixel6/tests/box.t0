@@ -1,0 +1,12 @@
+0 audioPages -1 = & 1 audioPages -1 = & imageBase audioPages -1 = &
+4294967296 audioPages -1 = &
+6 8 vector { addr | 1 } openBox ! &
+client { addr | 1 } openBox ! &
+65536 client 3 :@ client { addr | 1 } openBox ! & 0 client 5 :@
+&openBox compileTree &closeBox compileTree
+client { addr | addr audioPages } openBox &
+rxPage address txPage address - 4096 = &
+txPage address audioPages -1 = &
+{ addr | addr audioPages } closeBox &
+boxState 0 @ 4 = & 0 audioPages -1 = &
+client { addr | addr audioPages } openBox ! &

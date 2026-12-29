@@ -1,0 +1,7 @@
+  rx 12 n bytes$ " .right" =$ :s
+  s rx 12 n bytes$ " .left" =$ | clientReady & ampBanks & {
+    | 0 5 { i | 0 chipState i :@ } for ticks :t s haloProbe :rc ticks t - 1000000 * tickRate / :t
+    tx 0 rc >$ " /" +$ preload 1 @ >$ +$ " /" +$ chipState 0 @ >$ +$
+    " /" +$ chipState 1 @ >$ +$ " /" +$ chipState 2 @ >$ +$ " /" +$ chipState 3 @ >$ +$
+    " /" +$ chipState 4 @ >$ +$ " /" +$ chipState 5 @ >$ +$ " /" +$ t >$ +$ message done<-
+  } if

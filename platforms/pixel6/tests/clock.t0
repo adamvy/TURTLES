@@ -1,0 +1,39 @@
+// CPU fixture only. The fake consumer reads 272 then 528 samples alternately.
+// Save its output and each presented scene in disjoint TCG memory for comparison.
+6 8 vector :playhead 3 8 vector :metrics
+0 4 vector :picture 0 4 vector :heard
+imageBase 1183744 + 64800 4 picture view &
+imageBase 536870912 + 768000 4 heard view &
+{ n let 0 4 vector :shot |
+  n afterglow
+  imageBase 268435456 + n 259200 * + 64800 4 shot view
+  0 64799 { i | picture i @ shot i :@ } for
+  metrics 0 @ 1 + metrics 0 :@
+} ::recordScene
+{ p j count |
+  0 count 1 - { i | testRing p i + testRing len mod @ heard j i + :@ } for
+  testHeader 20 @ count 4 * + testHeader 20 :@
+  p count + testRing len mod 4 * testHeader 22 :@
+} ::hear
+{ :bad n let arenaLeft :before n 2 / 800 * :base 0 :rc |
+  metrics 1 @ { | bad<- } if
+  n 0 > {
+    | n 2 mod { | testHeader 22 @ 4 / base 272 hear }
+      { | testHeader 22 @ 4 / base 528 - 528 hear } ifelse
+  } if
+  testHeader testRing playhead n 25000 * 3 / &recordScene pumpConcert :rc
+  n 0 = { | srcCmd 1 1 1 soundSource srcCmd peerAck & ! { | 6 metrics 1 :@ } if } if
+  rc n 1920 = 1 + != { | rc metrics 1 :@ } if
+  before arenaLeft - metrics 2 @ > { | before arenaLeft - metrics 2 :@ } if
+} ::clockFrame
+&recordScene compileTree &hear compileTree &soundWrite compileTree
+4294965248 testHeader 19 :@ 4294965248 testHeader 20 :@
+testHeader testRing playhead 0 resetConcert &
+0 1921 0 &clockFrame runFrames
+srcCmd 2 1 0 soundSource & srcCmd peerAck &
+metrics 0 @ 960 = & metrics 1 @ 0 = & playhead 2 @ 3072000 = &
+playhead 5 @ 0 = & testHeader testRing soundRoom testRing len = &
+testHeader 19 @ 3069952 = & ctl 12 @ 3 = & ctl 13 @ 3 = &
+0 8 vector :stats
+imageBase 540000000 + 3 8 stats view &
+0 2 { i | metrics i @ stats i :@ } for

@@ -1,0 +1,19 @@
+{ :bad ctrl up down signal nap let 0 :pos 0 :id 0 :size 0 :v |
+  0 2 { i let i 1 = { | 10 } { | 18 } ifelse 1 vector :q |
+    i switch 0 245 1 234 211 end :id
+    i 5 + q 1 :@ q len q 2 :@ id q 4 :@
+    i 2 = { | 16 q 8 :@ 1 q 10 :@ } if
+    ctrl 13 @ ctrl 11 @ mod ctrl 10 @ * :pos
+    ctrl up down q 16 signal nap soundRequest ! { | 0 bad<- } if
+    i 1 = { | up pos 17 + @ :v } { | up pos 16 + audio16 :v } ifelse
+    i 2 = {
+      | up pos 16 + audio16 16 != up pos 18 + audio16 1 != | up pos 20 + audio16 | { | 0 bad<- } if
+      up pos 22 + audio16 up pos 24 + audio16 65536 * + :v
+    } if
+    v firstState i 1 + :@ i 1 + firstState 0 :@
+  } for 1
+} ::speakerMeter
+{ h pcm toggle poll ctrl up down signal nap let 4096 4 vector :silent 0 :on |
+  h pcm silent soundWrite { | 1 toggle () :on } if
+  on { | ctrl up down signal nap speakerMeter firstState 4 :@ 0 toggle () } { | 0 } ifelse
+} ::meterOnly

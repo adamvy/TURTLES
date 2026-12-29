@@ -1,0 +1,25 @@
+// Single-session confirmation of a normal signed load with the core held in reset.
+// Reclaim only the image we just loaded. Never look at its body after submission.
+{ :stop call seq ep command let command -1 = :unload msgPage :m queuePages :q seq 1024 * 4096 + :i
+    seq 2 * 1025 + :r 8 :bytes 12 :response |
+  unload { | 4 :bytes 8 :response } if
+  ep m 1 :@ bytes m 3 :@ unload 1 + m 4 :@ 0 m 5 :@
+  unload ! {
+    | command 0 != command 1 != & command 4 != & { | -1 stop<- } if
+    command m 5 :@
+  } if
+  call seq bytes 16 + 1 sendControl ! { | -1 stop<- } if
+  q r @ seq != q r 1 + @ response 16 + != | q i @ | q i 1 + @ 1024 != |
+  q i 2 + @ | q i 3 + @ response != | q i 4 + @ 2147483649 unload + != |
+  q i 5 + @ | { | -1 stop<- } if
+  unload { | 0 } { | q i 6 + @ } ifelse
+} ::checkManager
+{ :stop call ep let 0 :rc |
+  call 3 ep 0 checkManager :rc rc authLog 7 :@
+  rc 1 != { | 4 stop<- } if
+  7 authLog 0 :@
+  call 4 ep -1 checkManager :rc rc { | 5 stop<- } if
+  8 authLog 0 :@
+  call 5 ep 0 checkManager :rc rc authLog 8 :@
+  rc 0 = { | 9 authLog 0 :@ } if 6
+} ::confirmLoad

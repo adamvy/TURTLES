@@ -1,0 +1,3 @@
+audioImage prepareHeader &
+authHeader len 1024 = & authHeader address imageBase 380928 + = &
+audioImage prepareHeader ! &

@@ -20,7 +20,7 @@
 &squared :oldSquare
 { x | x 7 + } ::squared
 5 squared 12 = & 5 pipeline 56 = &
-oldSquare { fn | [ beginBody spill 16 100 load32 endBody ] } onWord
+oldSquare { fn | [ beginBody 0 100 load32 1 literalOp load32 3594453024 endBody ] } onWord
 oldSquare compile drop 5 pipeline treeStats 10 :@ 5 pipeline 206 = &
 5 tooDeep 206 = &
 { n | n 1 + } ::incr

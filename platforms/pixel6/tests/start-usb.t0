@@ -1,0 +1,39 @@
+  n 10 = rx 12 6 bytes$ " .start" =$ & {
+    | clientReady ! client 0 @ 6 != | boxState 0 @ | tablesReady ! |
+      sharedBoot | arenaLeft 750000 < | { | tx 2 " unavailable" message done<- } if
+    0 3 { i | s 256 * rx i 18 + @ + :s } for
+    s ! { | tx 2 " seed" message done<- } if
+    client { addr | addr audioPages } openBox {
+      | { k | k audioDirectory } { f | f { tx ep | tx ep
+        { ctrl remote | ctrl remote s startLoaded } loadSigned
+      } aocChannel } ipcExchange drop
+      queueState 0 @ 1 <= queueState 0 @ 7 = | { | { addr | addr audioPages } closeBox drop } if
+    } if
+    tx 0 authLog 0 @ >$ " /" +$ startLog 0 @ >$ +$ " /" +$ startLog 1 @ >$ +$
+    " /" +$ startLog 2 @ >$ +$ " /" +$ startLog 3 @ >$ +$ " /" +$ startLog 9 @ >$ +$
+    " /" +$ startLog 10 @ >$ +$ " /" +$ startLog 11 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .services" =$ {
+    | tx 0 startLog 4 @ >$ " /" +$ startLog 5 @ >$ +$ " /" +$ startLog 6 @ >$ +$
+    " /" +$ startLog 7 @ >$ +$ " /" +$ startLog 8 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .setup" =$ {
+    | tx 0 bellReady >$ " /" +$ setupLog 0 @ >$ +$ " /" +$ setupLog 1 @ >$ +$
+    " /" +$ setupLog 2 @ >$ +$ " /" +$ setupLog 3 @ >$ +$ " /" +$ setupLog 4 @ >$ +$
+    " /" +$ setupLog 5 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .reply" =$ {
+    | tx 0 responseInfo 0 @ >$ " /" +$ responseInfo 1 @ >$ +$ " /" +$ responseInfo 2 @ >$ +$
+    " /" +$ responseInfo 3 @ >$ +$ " /" +$ responseInfo 4 @ >$ +$
+    " /" +$ responseInfo 5 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .stream" =$ {
+    | tx 0 streamLog 0 @ >$ " /" +$ streamLog 1 @ >$ +$ " /" +$ streamLog 2 @ >$ +$
+    " /" +$ streamLog 3 @ >$ +$ " /" +$ streamLog 4 @ >$ +$ " /" +$ streamLog 5 @ >$ +$
+    " /" +$ streamLog 6 @ >$ +$ " /" +$ streamLog 7 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .score" =$ {
+    | tx 0 performance 0 @ >$ " /" +$ performance 1 @ >$ +$ " /" +$ performance 2 @ >$ +$
+    " /" +$ performance 3 @ >$ +$ " /" +$ performance 4 @ >$ +$
+    " /" +$ performance 5 @ >$ +$ message done<-
+  } if

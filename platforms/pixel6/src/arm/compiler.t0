@@ -1,299 +1,133 @@
-// Optional AArch64 compiler. A block's definition begins with its ops array.
-{ fn | fn fetch64 } ::ops
-{ fn | fn ops 16 + fetch64 } ::firstOp
-{ fn | fn ops 0 @ } ::handler
-{ fn | fn ops 24 + fetch64 } ::arity
-{ fn | fn ops 32 + fetch64 } ::entry
-{ | } entry :interpretEntry
-{ fn | fn entry interpretEntry != } ::compiled?
-
-// Tiny open-addressed dictionaries. Keys are aligned addresses. A missing
-// array cell reads as zero, so only hash collisions need another probe.
-{ table key let key 4 / 127 mod 2 * :i |
-  { | table i @ dup key != & } { | i 2 + :i } while i
-} ::compilerSlot
-{ key value table let table key compilerSlot :i |
-  key table i :@ value table i 1 + :@
-} ::register
-{ table key fallback | table table key compilerSlot 1 + @ fallback | } ::resolve
-
-1 1 vector :extended
-[ ] :emitters
-[ ] :recipes
-{ sample emitter | 1 extended 0 :@ sample handler [ emitter ] emitters register } ::onOp
-{ sample pops pushes emitter |
-  1 extended 0 :@ sample handler [ emitter pops pushes ] emitters register
-} ::inlineOp
-
-// x19 = pairs, x20 = definition, x21 = resume cell, x25 = lexical frame,
-// x26 = pending return flag, x27 = return address. x16 and x22 stay live.
-{ rd n |
-  3531603968 n 65536 mod 32 * + rd +           // movz rd,low
-  4070572032 n 65536 / 32 * + rd +             // movk rd,high,lsl #16
-} ::load32
-{ |
-  2432712770                                      // add x2,x2,#16
-  3 frameEntry load32
-  3592355936 2854093819 4181723795                // br x3; mov x27,x30; ldr x19,[x20,#16]
-} ::beginBody
-{ | 2853897214 3596551104 } ::endBody             // mov x30,x27; ret
-{ pc | 3531603989 pc 32 * + 3596551008 } ::resumeAt // movz x21,pc and ret x27
-{ | 4181721920 3019898944 3596551008 } ::checkReturn // ldr x0,[x26]; cbz x0,.+8; ret x27
-
-// Any ordinary instruction can run through its existing handler.
-{ body pc |
-  4181721697 pc 1024 * +                          // ldr x1,[x19]
-  4181722720 pc 1024 * +                          // ldr x0,[x19,#8]
-  3594453024                                      // blr x1
-  checkReturn
-} ::viaHandler
-[ &viaHandler ] :defaultOp
-{ body pc | emitters body pc @ defaultOp resolve } ::emitterFor
-
-// One unsigned range check covers a sequence of known stack effects.
-// If it fails, interpret from the start of the sequence, before any effects.
-{ pc low high |
-  12 stackAddress low 8 * + load32
-  3406561997                                      // sub x13,x22,x12
-  12 524288 high low + 8 * - load32
-  3943432639 1409286249                           // cmp x13,x12; b.ls .+12
-  pc resumeAt
-} ::checkRoom
-{ body start let start :end 0 :low 0 :high 0 :d 0 :op |
-  { | end body len < { | body end emitterFor :op op len 3 = } && } {
-    | d op 1 @ - :d
-    0 d - low > { | 0 d - :low } if
-    d op 2 @ + :d
-    d high > { | d :high } if
-    end 2 + :end
-  } while
-  start end = { | start 2 + } { | start low high checkRoom end } ifelse
-} ::checkRun
-
-{ | 4162814672 2432705238 } ::spill               // str x16,[x22,#-8]; add x22,x22,#8
-{ | 3506447062 4167008960 } ::popLeft             // sub x22,x22,#8; ldr x0,[x22,#-8]
-
+// Keep the AArch64 calling convention in arm64.t0. Evaluate facts about
+// ordinary T0 values here. Zero means unknown. Never run user code to
+// discover a result, even when a receiver has a known type.
 { | 42 } handler :literalOp
+{ | 'text } handler :cellOp
+{ | " " } handler :textOp
+{ | as } handler :asOp
 { x | x } handler :readOp
 { | dup } handler :callOp
-{ | 42 } 0 1 { body pc |
-  spill
-  4181722736 pc 1024 * +                          // ldr x16,[x19,#8]
-} inlineOp
-
-// A slot's high half counts parents. Emit the exact number of hops.
-{ emitSlot |
-  { body pc let body pc 1 + @ :arg arg 4294967296 mod :slot arg 4294967296 / :hops |
-    slot 4095 > hops 16 > | { | body pc viaHandler } {
-      | 2853766114                                // mov x2,x25
-      1 hops { i | 4181721154 } for               // ldr x2,[x2]
-      pc slot emitSlot ()
-    } ifelse
-  }
-} ::localOp
-{ x | x } 0 1 { pc slot |
-  spill
-  4181721168 slot 1024 * +                        // ldr x16,[x2]
-} localOp inlineOp
-{ x | :x } 1 0 { pc slot |
-  4177526864 slot 1024 * +                        // str x16,[x2]
-  3506447062 4167008976                           // sub x22,x22,#8; ldr x16,[x22,#-8]
-} localOp inlineOp
-
-{ sample operation |
-  sample 2 1 { body pc | pc operation () } inlineOp
-} ::binaryOp
-{ pc |
-  3036676208                                      // cbnz x16,.+12
-  pc resumeAt
-  popLeft
-} ::dividend
-{ | + } { pc | popLeft 2333081616 } binaryOp // add x16,x0,x16
-{ | - } { pc | popLeft 3406823440 } binaryOp // sub x16,x0,x16
-{ | * } { pc | popLeft 2601548816 } binaryOp // mul x16,x0,x16
-{ | / } { pc | pc dividend 2597325840 } binaryOp // sdiv x16,x0,x16
-{ | mod } { pc | pc dividend 2597325825 2601549872 } binaryOp // sdiv x1,x0,x16; msub x16,x1,x16,x0
-{ | bitXor } { pc | popLeft 3390046224 } binaryOp // eor x16,x0,x16
-{ | bitAnd } { pc | popLeft 2316304400 } binaryOp // and x16,x0,x16
-// Check unsigned bounds once. Other widths and growable arrays resume untouched.
-{ pc |
-  4166976192 4181721089 3942711839 1409286338  // ldur x0,[x22,#-16]; ldr x1,[x0]; cmp x16,x1; b.hs slow
-  2839578625 2969571391 1409286368             // ldp x1,x2,[x0,#8]; cmn x1,#4; b.eq word
-  2969568319 1409286240                        // cmn x1,#1; b.eq byte
-  pc resumeAt
-} ::wordIndex
-{ | @ } 2 1 { body pc | pc wordIndex
-  946890832 335544322 3094378576 3506447062     // ldrb w16,[x2,x16]; b pop; ldr w16,[x2,x16,lsl #2]; pop
-} inlineOp
-{ | :@ } 3 0 { body pc | 4166943427 pc wordIndex // ldur x3,[x22,#-24]
-  942696515 335544322 3090184259                 // strb w3,[x2,x16]; b pop; str w3,[x2,x16,lsl #2]
-  3506463446 4167008976                          // pop three; restore top
-} inlineOp
-{ | < } { pc | popLeft 3943694367 2594154480 } binaryOp // cmp x0,x16; cset x16,lt
-{ | > } { pc | popLeft 3943694367 2594166768 } binaryOp // cmp x0,x16; cset x16,gt
-{ | = } { pc | popLeft 3943694367 2594117616 } binaryOp // cmp x0,x16; cset x16,eq
-{ | <= } { pc | popLeft 3943694367 2594162672 } binaryOp // cmp x0,x16; cset x16,le
-{ | >= } { pc | popLeft 3943694367 2594158576 } binaryOp // cmp x0,x16; cset x16,ge
-{ | != } { pc | popLeft 3943694367 2594113520 } binaryOp // cmp x0,x16; cset x16,ne
-
-// Only audited leaf operations. No calls, closure literals, eval or named returns.
-0 extended 0 :@
-[ ] :leafOps
-{ sample | sample handler 1 leafOps register } ::leafOp
-{ | 0 } leafOp { x | x } leafOp { x | :x } leafOp
-{ | @ } leafOp { | :@ } leafOp { | = } leafOp { | & } leafOp
-{ :stop fn let fn ops :body 0 :pc |
-  fn arity 1 != body 40 + fetch64 1 != | extended 0 @ | { | 0 stop<- } if
-  { | pc body len < } {
-    | leafOps body pc @ 0 resolve ! { | 0 stop<- } if pc 2 + :pc
-  } while 1
-} ::shortLeaf
-// Only fresh default entries installed in this compileTree walk may be folded.
-// One or two arguments. No captures or effects. Each level uses a pair in x3..x8.
-[ ] :treeEntries
-[ ] :mathOps
-{ | + } handler 2333081616 mathOps register
-{ | - } handler 3406823440 mathOps register
-{ | * } handler 2601548816 mathOps register
-{ list value | value list list len :@ } ::putWord
-{ :reject fn level deps code let fn ops :body fn arity :argc level 2 * :reg 0 :i 0 :d 0 :op 0 :arg 0 :ins |
-  level 3 >= body len 32 > | argc 1 < | argc 2 > | body 40 + fetch64 argc != |
-  treeEntries body 0 resolve fn entry != | deps len 8 >= | { | 0 reject<- } if
-  deps fn putWord code 2853176291 reg + putWord
-  argc 2 = { | code 4166976196 reg + putWord code 3506447062 putWord } if
-  { | i body len < } {
-    | body i @ :op body i 1 + @ :arg
-    op callOp = {
-      | d arg arity < { | 0 reject<- } if
-      d arg arity - 1 + :d
-      arg level 1 + deps code expandPure ! { | 0 reject<- } if
-    } {
-      | op readOp = op literalOp = | {
-        | op readOp = arg 1 < arg argc > | & arg 0 < | arg 4294967295 > | { | 0 reject<- } if
-        d { | code 4162814672 putWord code 2432705238 putWord } if
-        op readOp = { | code 2852324336 reg arg + 1 - 65536 * + putWord } {
-          | code 3531603984 arg 65536 mod 32 * + putWord
-          code 4070572048 arg 65536 / 32 * + putWord
-        } ifelse d++
-      } {
-        | mathOps op 0 resolve :ins ins ! d 2 < | { | 0 reject<- } if
-        code 3506447062 putWord code 4167008960 putWord code ins putWord d--
-      } ifelse
-    } ifelse
-    code len 64 > { | 0 reject<- } if i 2 + :i
-  } while d 1 =
-} ::expandPure
-{ :skip body pc budget let [ ] :deps [ ] :code 0 :size |
-  extended 0 @ { | 0 skip<- } if
-  body pc 1 + @ 0 deps code expandPure ! { | 0 skip<- } if
-  code len deps len 9 * + 9 + :size size budget 0 @ > { | 0 skip<- } if
-  budget 0 @ size - budget 0 :@
-  pc body pc 1 + @ arity 64 checkRoom
-  0 deps len 1 - { i |
-    1 deps i @ ops load32 2 deps i @ entry load32
-    4181725216 3942776863 1409286240 pc resumeAt // entry changed? resume at original call
-  } for
-  0 code len 1 - { i | code i @ } for 1
-} ::tryInline
-// Static, stack-neutral counted callbacks. x10=index, x16=end, x3..6=bases, x7..9=values.
-{ | } ops 48 + fetch64 :anonymous
-3 8 vector :forInfo
 { | { | } } handler :blockOp
-{ | @ } handler :getOp { | :@ } handler :setOp
-{ x | :x } handler :writeOp
-{ | if } handler :ifOp { :leave | leave<- } handler :throwOp
-[ ] :loopMath
-{ | + } handler 2332557543 loopMath register
-{ | - } handler 3406299367 loopMath register
-{ | * } handler 2601024743 loopMath register
-{ def | treeEntries def 0 resolve def 32 + fetch64 = } ::freshBlock
-{ pc def |
-  1 def load32 2 def 32 + fetch64 load32
-  4181725216 3942776863 1409286240 pc resumeAt
-} ::guardEntry
-{ :skip body pc limit let body pc 1 + @ :b [ ] :code [ ] :bases 0 :exitDef
-  0 :i 0 :d 0 :op 0 :arg 0 :slot 0 :idx 0 :instr 0 :size |
-  extended 0 @ limit 0 @ 0 <= | pc 4 + body len > | body pc 2 + @ callOp != |
-  body pc 3 + @ preludeFor != | preludeFor entry forInfo 2 @ != |
-  b freshBlock ! | b len 32 > | b 24 + fetch64 1 != | b 40 + fetch64 1 != | { | 0 skip<- } if
-  { | i b len < } {
-    | b i @ :op b i 1 + @ :arg i 2 + :i
-    op readOp = op writeOp = | arg 1 != & {
-      | arg 4294967296 - :slot slot 1 < slot 4095 > | { | 0 skip<- } if
-      b i 2 + @ :idx
-      op writeOp = {
-        | i b len != d 1 != | { | 0 skip<- } if
-        0 bases len 1 - { k | bases k @ slot = { | 0 skip<- } if } for
-        code 4177527591 slot 1024 * + putWord d--
-      } {
-        | b i @ readOp = b i 1 + @ 1 = & idx getOp = idx setOp = | & {
-          | bases len 4 >= { | 0 skip<- } if
-          idx getOp = { | code 3093985383 bases len 32 * + d + putWord d++ } {
-            | i 4 + b len != d 1 != | { | 0 skip<- } if
-            code 3089791079 bases len 32 * + putWord d--
-          } ifelse bases slot putWord i 4 + :i
-        } { | code 4181721895 slot 1024 * + d + putWord d++ } ifelse
-      } ifelse
-    } { | op readOp = { | code 2852783079 d + putWord d++ } {
-      | op literalOp = {
-        | arg 0 < arg 65535 > | { | 0 skip<- } if
-        code 3531603975 arg 32 * + d + putWord d++
-      } { | op blockOp = {
-        | d 1 != i 2 + b len != | b i @ ifOp != | arg len 4 != |
-        arg 24 + fetch64 | arg 40 + fetch64 | arg 48 + fetch64 anonymous != | b 48 + fetch64 anonymous != |
-        arg freshBlock ! | arg 0 @ literalOp != | arg 2 @ throwOp != |
-        arg 1 @ 0 < | arg 1 @ 4294967295 > | { | 0 skip<- } if
-        arg :exitDef i 2 + :i d--
-        [ 3019899207 3506447062 16 arg 1 @ load32 0 arg 3 @ load32
-          1 throwOp load32 3594453024 3596551008 ] :seq
-        0 seq len 1 - { k | code seq k @ putWord } for
-      } {
-        | d 2 < { | 0 skip<- } if d 2 - :slot d--
-        loopMath op 0 resolve :instr
-        instr { | code instr slot 65569 * + putWord } {
-          | op { | & } handler = {
-            | code 4043309311 slot 32 * + putWord code 2592542983 slot 65569 * + putWord
-          } {
-            | op { | = } handler != op { | != } handler != & { | 0 skip<- } if
-            code 3943170303 slot 65568 * + putWord
-            code op { | = } handler = { | 2594117607 } { | 2594113511 } ifelse slot + putWord
-          } ifelse
-        } ifelse
-      } ifelse } ifelse } ifelse } ifelse
-    d 3 > { | 0 skip<- } if
+[ ] :pureOps
+{ | + } handler { a b | a b + } pureOps register
+{ | - } handler { a b | a b - } pureOps register
+{ | * } handler { a b | a b * } pureOps register
+
+// A library can identify a binary send and the corresponding method
+// slot in its closed resolver. This is independent of the result type.
+[ ] :sends
+{ fn sample offset |
+  fn ops [ fn ops len fn entry sample ops sample ops len offset sample ] sends register
+} ::binarySend
+
+// Only inline a completely visible, straight-line method. The two inputs
+// are already on the machine stack. Its implementation chooses whether
+// to restore the receiver type after the raw operation.
+{ :no ty fn rule let 0 :method 0 :m 0 :op |
+  rule ! { | 0 no<- } if
+  fn ops len rule 0 @ != fn entry rule 1 @ != | { | 0 no<- } if
+  ty ops rule 2 @ != ty ops len rule 3 @ != | ty compiled? | { | 0 no<- } if
+  ty 8 + fetch64 rule 4 @ + fetch64 :method
+  method ! { | 0 no<- } if
+  method ops :m
+  method arity 3 != method compiled? | m len 6 != m len 10 != & | { | 0 no<- } if
+  m 0 @ readOp != m 1 @ 3 != | m 2 @ readOp != | m 3 @ 2 != | { | 0 no<- } if
+  m 4 @ :op pureOps op 0 resolve ! { | 0 no<- } if
+  m len 10 = {
+    | m 6 @ readOp != m 7 @ 1 != | m 8 @ asOp != | { | 0 no<- } if
+  } if
+  m
+} ::binaryMethod
+{ :no pc ty fn let sends fn ops 0 resolve :rule ty fn rule binaryMethod :m |
+  m ! { | 0 no<- } if
+  // Check before effects. Reload the selected method through the current
+  // environment. Two types can share a resolver but close over different code.
+  4166943424 pc ty rawTag guardEqual              // ldur x0,[x22,#-24]
+  pc fn guardCall pc ty rule 4 @ m guardMethod
+  1 m 4 @ load32 3594453024
+  m len 10 = { | 13 ty rawTag load32 } if 1
+} ::specializeSend
+
+// Unknown receivers share one guarded entry for the registered sample.
+// Before allocating a frame, check the real stack and the live method.
+// A miss enters the interpreter with the original closure and arguments.
+{ :skip fn rule let rule 5 @ :ty ty fn rule binaryMethod :m |
+  m ! fn arity 2 != | { | 0 skip<- } if
+  [ 335544325 4181721089 2 interpretEntry load32 3592355904  // skip slow entry
+    285212552 2852127721                        // adr x8,slow; mov x9,x0
+    -1 2 16 checkRoom 4166943424 -1 ty rawTag guardEqual
+    -1 ty rule 4 @ m guardMethod
+    popLeft binaryOps m 4 @ 0 resolve
+    m len 10 = { | 13 ty rawTag load32 } if 3596551104 ]
+} ::binaryEntry
+
+// Evaluate a short, known unary closure on a literal. The two slots
+// hold constants only. Never speculate across a capture, call or write.
+{ :miss pc value fn seen let fn ops :m 0 :i 0 :d 0 :x 0 :y 0 :op 0 :a 0 :f |
+  fn arity 1 != m len 20 > | { | 0 miss<- } if
+  fn compiled? {
+    | seen ! { | 0 miss<- } if
+    seen m 0 resolve fn entry != { | 0 miss<- } if
+  } if
+  { | i m len < } {
+    | m i @ :op m i 1 + @ :a i 2 + :i
+    op literalOp = op readOp = a 1 = & | {
+      | d 2 = { | 0 miss<- } if
+      y :x op literalOp = { | a } { | value } ifelse :y d++
+    } {
+      | pureOps op 0 resolve :f d 2 != f ! | { | 0 miss<- } if
+      x y f () :y d--
+    } ifelse
   } while
-  bases len 11 * code len + :size
-  d size 40 + exitDef { | 9 } { | 0 } ifelse + limit 0 @ > | { | 0 skip<- } if
-  limit 0 @ size - 40 - exitDef { | 9 - } if limit 0 :@
-  pc 2 8 checkRoom pc preludeFor ops guardEntry pc b guardEntry
-  exitDef { | pc exitDef guardEntry } if
-  2969568799 1409286247 pc resumeAt // adds xzr,x16,1; signed overflow keeps original for
-  4166976202 3943694687 1409286156 size 5 + 32 * + // empty: drop bounds
-  0 bases len 1 - { k |
-    4181721891 bases k @ 1024 * + k + 2839544928 k 32 * +
-    2969571391 1409286305 4043309407 1409286251 3942646303 1409286243
-    pc resumeAt 4181723235 k 33 * +
-  } for
-  0 code len 1 - { k | code k @ } for
-  3943694687 1409286240 2432697674 402653184 code len - 3 -
-  3506455254 4167008976 1
-} ::tryLoop
-// Compile a single block. The unsigned LDR offset addresses up to 4096 cells.
-{ fn let fn ops :body 0 :pc 0 :end [ 96 ] :budget [ 192 ] :limit |
-  body len 4096 > { | [ ] } {
-    | [ beginBody
-        { | pc body len < } {
-          | body pc checkRun :end
-          { | pc end < } {
-            | body pc @ blockOp = { | body pc limit tryLoop } { | 0 } ifelse { | pc 4 + :pc } { | body pc @ callOp = { | body pc budget tryInline } { | 0 } ifelse
-            ! { | body pc body pc emitterFor 0 @ () } if pc 2 + :pc } ifelse
-          } while
-        } while
-        endBody ] :generated
-      fn shortLeaf { | 2432713794 generated 0 :@ } if // add x2,x2,#17 tags the body
-      generated
-  } ifelse
-} ::compileBody
+  d 1 != y 0 < | y 4294967296 >= | { | 0 miss<- } if
+  // The literal is already live. A changed target resumes at the call.
+  pc fn guardCall 16 y load32 1
+} ::reduceKnown
+
+// Two recent operand types suffice for binary dispatch. Keep a known
+// type value for 'as'. A barrier clears the facts, never the real stack.
+{ :exit fn seen let fn ops :body 0 :pc 0 :op 0 :arg 0 :left 0 :top 0 :known
+    0 :reduced 0 :rule 0 :answer 0 :sites 0 :limit
+    { | 0 :top 0 :left 0 :known } :forget
+    { ty | top :left ty :top 0 :known } :push
+    { | Integer push () } :number
+    { | String push () } :text
+    { | Block push () } :block
+    { | 0 push () } :unknown
+    { | arg 8 + fetch64 Block as push () top Block = { | arg fetch64 :known } if } :cell
+    { | known :top 0 :left 0 :known } :cast
+    { | pc left arg fetch64 specializeSend :reduced } :tryMethod
+    { | pc body pc 1 - @ arg fetch64 seen reduceKnown :reduced } :tryWord
+    { | sites 4 < {
+        | left tryMethod if
+        reduced ! body pc 2 - @ literalOp = & tryWord if
+        sites reduced + :sites
+      } if forget ()
+    } :send
+    { | body pc 2 + @ literalOp = {
+        | pureOps body pc 4 + @ 0 resolve :rule
+        rule { | arg body pc 3 + @ rule () :answer
+          answer 0 >= answer 4294967296 < & {
+            | pc checkStack 0 answer load32 1 literalOp load32 3594453024
+            1 :reduced pc 4 + :pc
+          } if
+        } if
+      } if number ()
+    } :constant
+    { | op switch literalOp constant readOp unknown cellOp cell textOp text
+        blockOp block asOp cast callOp send forget end ()
+    } :analyze
+    { | pc limit >= { | body pc checkRun :limit } if
+      body pc body pc emitterFor 0 @ () } :emitOp
+    { | body pc @ :op body pc 1 + @ :arg 0 :reduced
+      extended 0 @ ! analyze if reduced ! emitOp if pc 2 + :pc
+    } :step |
+  body len 4096 > { | [ ] exit<- } if
+  sends fn ops 0 resolve :rule
+  rule extended 0 @ ! & { | fn rule binaryEntry :answer answer { | answer exit<- } if } if
+  [ beginBody { | pc body len < } step while endBody ]
+} ::lowerBody
+{ fn | fn 0 lowerBody } ::compileBody
 // Bind to the definition and its current length. Appending via emit
 // invalidates a word recipe as well as the installed entry.
 { fn recipe let fn ops len :size |
@@ -302,17 +136,23 @@
   } recipes register
 } ::onWord
 { fn | fn recipes fn ops &compileBody resolve () } ::machineCode
-{ fn let fn machineCode :code |
-  code len 65536 <= code len 0 > & { | code fn install
-    fn ops preludeFor ops = recipes fn ops 0 resolve forInfo 0 @ = & fn ops len forInfo 1 @ = &
-    { | fn entry forInfo 2 :@ } if } if
-  fn
-} ::compile
+{ fn seen let recipes fn ops 0 resolve :recipe sends fn ops 0 resolve :rule 0 :code |
+  fn recipe { | recipe () } { | seen lowerBody } ifelse :code
+  code len 65536 <= code len 0 > & {
+    | code fn install
+    // Only ordinary entries installed in this walk certify a callee's body.
+    recipe extended 0 @ | ! {
+      | seen { | fn ops fn entry seen register } if
+      rule { | fn entry rule 1 :@ } if
+    } if
+  } if fn
+} ::compileIn
+{ fn | fn 0 compileIn } ::compile
 
 // Only compileTree follows statically bound calls and nested definitions.
 // Track definitions per walk, even through already compiled parents.
 [ ] :children
-callOp { fn pc | fn ops pc 1 + @ } children register
+callOp { fn pc | fn ops pc 1 + @ fetch64 } children register
 // The operand cell itself points to the nested definition, just like a
 // closure's first cell. No captured environment is needed to compile it.
 { | { | } } handler { fn pc | fn firstOp pc 8 * + 8 + } children register
@@ -325,28 +165,22 @@ callOp { fn pc | fn ops pc 1 + @ } children register
     pc 2 + :pc
   } while
   fn compiled? ! {
-    | fn compile drop
-    fn compiled? recipes body 0 resolve ! & { | body fn entry treeEntries register } if
+    | fn seen compileIn drop
   } if
 } ::compileBranch
-{ fn | [ ] :treeEntries fn [ ] compileBranch [ ] :treeEntries } ::compileTree
+{ fn | fn [ ] compileBranch } ::compileTree
 
-// A counted implementation of the prelude's inclusive for. Its ordinary
-// T0 callback receives the index and may return through enclosing frames.
+// The ordinary inclusive for, with a live callback cell. Noninteger
+// initial indices and stack limits resume the T0 loop before the call.
 preludeFor { fn |
   [ beginBody
-    4181724979                                    // ldr x19,[x25,#24]
-    4181723937 3942711935 1409286221 3596551008   // ldr x1,[x25,#16]; cmp x19,x1; b.le .+8; ret x27
-    12 stackAddress 524280 + load32
-    3943432927 1409286275 4177530675              // cmp x22,x12; b.lo .+16; str x19,[x25,#24]
-    0 resumeAt
-    4162814672 2432705238 2853372912              // str x16,[x22,#-8]; add x22,x22,#8; mov x16,x19
-    4181722912                                    // ldr x0,[x25,#8]
-    1 callOp load32
-    3594453024                                    // blr x1
-    checkReturn
-    2432697971 402653162                          // add x19,x19,#1; b .-88
+    4181728032 3019898976 0 resumeAt               // start type
+    4181727027                                    // x19 = start
+    12 stackLimit 16 - load32
+    3943432927 1409286275 4177532723 0 resumeAt   // record index on slow exit
+    4181724961 3942711935 1409286221 3596551008   // signed index <= end
+    spill 3531603981 2853372912                   // push Integer index
+    2432705312 1 callOp load32 3594453024         // &block slot, blr x1
+    checkReturn 2432697971 402653161              // index++, b .-92
     endBody ]
 } onWord
-
-recipes preludeFor ops 0 resolve forInfo 0 :@ preludeFor ops len forInfo 1 :@

@@ -1,0 +1,3 @@
+// The CPU serial fixture has no display.
+0 :idlePanel
+{ surface n row | } ::bars

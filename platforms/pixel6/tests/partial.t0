@@ -1,0 +1,67 @@
+{ x | x x * 7 - } ::knownMath
+{ | 7 knownMath } ::constantCall
+constantCall 42 = & &constantCall compile drop constantCall 42 = &
+&constantCall machineCode len :specialSize
+&knownMath compile drop &constantCall machineCode len specialSize < &
+constantCall 42 = &
+&knownMath { fn | [ beginBody 0 19 load32 1 literalOp load32 3594453024 endBody ] } onWord
+&knownMath compile drop constantCall 19 = &
+// The walk trusts only its own ordinary child installation.
+{ x | x x * 7 - } ::treeMath
+{ | 7 treeMath } ::treeCall
+&treeCall compileTree treeCall 42 = &
+// The same stack guard follows the entry prologue and literal in both.
+&treeCall entry 48 + fetch64 &constantCall entry 48 + fetch64 = &
+&treeMath { fn | [ beginBody 0 11 load32 1 literalOp load32 3594453024 endBody ] } onWord
+&treeMath compile drop treeCall 11 = &
+{ | 7 treeMath } ::afterChange
+&afterChange compileTree afterChange 11 = &
+// Captured reads and effects must still execute at call time.
+{ let 0 :n | { v | n++ n v * } } () ::advanceBy
+{ | 7 advanceBy } ::liveCall
+&liveCall compile drop liveCall 7 = & liveCall 14 = &
+{ x | x 7 - } ::small
+{ | 2 small } ::negative
+&negative compile drop negative -5 = &
+// A constant expression. Compare generated instruction counts against the ABI path.
+{ | 6 7 * } ::folded
+folded 42 = & &folded machineCode len 19 = &
+&folded compile drop folded 42 = &
+{ x | 40 x + } ::knownLeft
+{ x | x Integer as 2 + } ::castLeft
+{ a b | a b + } ::dynamic
+{ a b self | a b - self as } copyBits typeMethods :delta
+{ x | x delta as 2 + } ::subtract
+2 knownLeft 42 = & 40 castLeft 42 = &
+44 subtract dup type delta = swap Integer as 42 = & &
+&knownLeft compileTree &castLeft compileTree &dynamic compileTree &subtract compileTree
+2 knownLeft 42 = & 40 castLeft 42 = &
+44 subtract dup type delta = swap Integer as 42 = & &
+44 delta as 2 dynamic Integer as 42 = &
+" hel" " lo" dynamic " hello" =$ &
+&knownLeft machineCode len &dynamic machineCode len > &
+&subtract machineCode len &dynamic machineCode len > &
+// A compiled dispatcher must recheck the method captured by the resolver.
+{ a b self | a b - } copyBits typeMethods Integer initType
+44 2 dynamic 42 = & 2 knownLeft 38 = &
+integerAdd copyBits typeMethods Integer initType
+40 2 dynamic 42 = & 2 knownLeft 42 = &
+// Rebind the same descriptor to a different capture of the same resolver.
+integerAdd copyBits typeMethods delta initType
+44 subtract dup type Integer = swap 46 = & &
+
+// Replace just the selected method after specializing the caller.
+{ a b self | a b - } :originalMethod
+originalMethod copyBits typeMethods :differenceType
+{ x | x differenceType as 2 + } ::differenceCall
+&differenceCall compileTree 44 differenceCall 42 = &
+originalMethod { fn | [ beginBody 0 101 load32 1 literalOp load32 3594453024 endBody ] } onWord
+originalMethod compile drop 44 differenceCall 101 = &
+// Retarget the callable itself, preserving the address and old definition.
+{ | } :savedSend &+ savedSend initType
+{ a b | a b - } &+ initType
+2 knownLeft 38 = &
+savedSend &+ initType 2 knownLeft 42 = &
+// Resolution and installation are independent. A dispatcher may change too.
+&+ { fn | [ beginBody 0 88 load32 1 literalOp load32 3594453024 endBody ] } onWord
+&+ compile drop 2 knownLeft 88 = &

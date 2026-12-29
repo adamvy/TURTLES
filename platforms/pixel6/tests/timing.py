@@ -15,5 +15,5 @@ change('bulk', [('  ep 6 0 pageBase','  rxState 12 @ ! { | ticks stamps ep 2 - 5
     ('    rxState 4 @ {','    rxState 12 @ ! { | ticks stamps ep 2 - 5 * 6 + :@ } if\n    rxState 4 @ {'),
     ('      | rxState 11 @','      | rxState 12 @ ! { | ticks stamps ep 2 - 5 * 7 + :@ } if\n      rxState 11 @'),
     ('    i 5 = consoleFlags 0 @ ! & { | idleWindow ! { | 0 stop<- } if } if\n','')])
-change('session',[('op 3 >','op 4 >'),('      3 { | rx tx n consoleFlags 0 @ { | consoleFlags 0 @ () } { | numericLine } ifelse }','''      3 { | rx tx n consoleFlags 0 @ { | consoleFlags 0 @ () } { | numericLine } ifelse }
+change('session',[('op 3 >','op 4 >'),('      3 { | rx tx n line { | line () } { | numericLine } ifelse }','''      3 { | rx tx n line { | line () } { | numericLine } ifelse }
       4 { | id 7 = n ! & { | tx giveTiming } if }''')])

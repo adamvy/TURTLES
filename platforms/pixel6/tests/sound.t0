@@ -1,0 +1,35 @@
+{ let 23 4 vector :s 6 4 vector :p 4 4 vector :v 10 1 vector :cmd |
+  65536 s 8 :@ 24 s 17 :@ 4294967292 s 19 :@ 4294967292 s 20 :@ 16 s 21 :@
+  1 v 0 :@ 2 v 1 :@ 3 v 2 :@ 4 v 3 :@
+  s p soundRoom 6 = s p v soundWrite &
+  s 19 @ 12 = & s 21 @ 8 = & s p soundRoom 2 = &
+  p 4 @ 1 = & p 5 @ 2 = & p 0 @ 3 = & p 1 @ 4 = &
+  s p v soundWrite ! & s 19 @ 12 = & p 2 @ 0 = &
+  12 s 20 :@ s p p soundWrite ! &
+  24 s 21 :@ s p v soundWrite ! &
+  0 s 21 :@ 28 s 17 :@ s p v soundWrite ! &
+  24 s 17 :@ 16 s 20 :@ s p soundRoom -1 = &
+  12 s 20 :@ 0 s 8 :@ s p soundRoom -1 = &
+  cmd 256 1 1 soundSource & cmd 1 @ 0 = & cmd 2 @ 10 = &
+  cmd 4 @ 201 = & cmd 8 @ 1 = & cmd 9 @ 1 = &
+  cmd 1 1 0 soundSource & cmd 9 @ 0 = & cmd 2 1 2 soundSource ! &
+} ::testAudio
+testAudio &
+&soundWrite compileTree &soundSource compileTree
+testAudio &
+{ let 1920 4 vector :ipc 0 4 vector :h 0 4 vector :buf
+      28 1 vector :setup 800 4 vector :block |
+  2696940044 ipc 0 :@ 1 ipc 6 :@ 92 ipc 7 :@ 140 ipc 8 :@
+  1768191329 ipc 35 :@ 1819303791 ipc 36 :@ 1633843553 ipc 37 :@ 3238755 ipc 38 :@
+  65536 ipc 43 :@ 6400 ipc 52 :@
+  200 ipc 51 :@ ipc h buf soundOpen !
+  1284 ipc 51 :@ ipc h buf soundOpen ! &
+  1280 ipc 51 :@ 4294967295 ipc 6 :@ ipc h buf soundOpen ! &
+  1 ipc 6 :@ ipc h buf soundOpen & h buf soundRoom 1600 = &
+  123 block 799 :@ h buf block soundWrite & h buf block soundWrite &
+  h buf block soundWrite ! & ipc 1919 @ 123 = & ipc 54 @ 6400 = & ipc 56 @ 0 = &
+  setup 9 1 soundSetup & setup 4 @ 206 = & setup 13 @ 187 = &
+  setup 20 @ 2 = & setup 22 @ 5 = & setup 25 @ 1 = & setup 26 @ 1 = &
+} ::testOpen
+testOpen &
+&soundOpen compileTree &soundSetup compileTree testOpen &

@@ -1,0 +1,20 @@
+// The fixture alone supplies the peer. Test a single IPC directory
+// containing both playback1 and output_control. Each has independent cursors.
+0 4 vector :ctl 0 1 vector :rxQueue 0 1 vector :txQueue
+2 testIPC 6 :@ 1572864 testIPC 66 :@
+1768191329 testIPC 58 :@ 1970233199 testIPC 59 :@ 1953853556 testIPC 60 :@
+1852793695 testIPC 61 :@ 1819243124 testIPC 62 :@
+512 testIPC 67 :@ 64 testIPC 68 :@ 2 testIPC 69 :@
+768 testIPC 74 :@ 64 testIPC 75 :@ 2 testIPC 76 :@
+testIPC testHeader testRing ctl rxQueue txQueue bindPlayback &
+{ :fail irq let ctl 20 @ 2 mod 64 * :p |
+  irq 3 != ctl 19 @ ctl 20 @ = | { | 0 fail<- } if
+  txQueue p @ 28 > { | 0 fail<- } if
+  0 txQueue p @ 7 + { i | txQueue p i + @ rxQueue p i + :@ } for
+  ctl 19 @ ctl 20 :@ ctl 12 @ 1 + ctl 12 :@
+  1
+} ::peerBell
+{ cmd | ctl rxQueue txQueue cmd 4 &peerBell { | 0 } soundRequest } ::peerAck
+28 1 vector :epCmd 10 1 vector :srcCmd
+epCmd 0 1 soundSetup & epCmd peerAck &
+srcCmd 1 1 1 soundSource & srcCmd peerAck &

@@ -40,12 +40,6 @@ cat >>"$d/report.t0" <<'T0'
 } ::afterUSB
 { | reportUSB { | afterUSB } && } { | 0 } ifelse forgetJoin enableMemory &
 T0
-# The live station needs more than the 34504 B above the polling cutoff.
-# Repartition the same private 12 MiB image. Keep both allocator bounds aligned.
-sed -i 's/heap: 0x600000/heap: 0x800000/' "$d/build.mjs"
-sed -i 's/vm 6291456 + arenaLeft/vm 8388608 + arenaLeft/' "$d/report.t0"
-sed -i 's/reg(24)-vm-0x600000/reg(24)-vm-0x800000/' "$d/tests/cpu.py"
-grep -q 'vm 8388608 + arenaLeft' "$d/report.t0"
 cd "$d"
 echo 'a441a6b019a7d9be55d285b48e442361680431adf934505861fb3d4332fd6ebc  out/row.bin' | sha256sum -c -
 sed -i 's@\.\./\.\./work@../../../../work@g' cpu-linux.sh build.sh

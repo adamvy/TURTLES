@@ -1,0 +1,6 @@
+5 4 vector :txWire
+{ i let spiPins 1 @ :pins i 32 < { | 0 } { | i 48 < { | 1 } { | 2 } ifelse } ifelse :j |
+  pins 2 mod 1 != pins 8 / txWire 4 @ != | csPin 1 @ 2 mod txWire 4 @ = |
+  { | 1 txWire 3 :@ } if
+  txWire j @ 2 * pins 2 / 2 mod + txWire j :@
+} ::sampleTX

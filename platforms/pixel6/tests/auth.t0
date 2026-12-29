@@ -1,0 +1,14 @@
+// No physical mailbox or device address use. Ordinary RAM is the simulated register bank.
+{ let 48 4 vector :bank 0 :calls |
+  1 bank 11 :@ bank authHeader loadPacket ! bank 32 @ 0 = &
+  0 bank 11 :@ bank authHeader loadPacket &
+  bank 32 @ 90 = & bank 33 @ 4 = & bank 34 @ authHeader address = &
+  bank 35 @ ! & bank 36 @ 2483027968 = & bank 37 @ ! &
+  bank { | calls++ 1 } awaitLoad ! & calls 500 = & bank 9 @ ! &
+  2147483738 bank 32 :@ 0 bank 33 :@ 0 bank 34 :@
+  bank { | 1 bank 12 :@ 1 } awaitLoad & bank 9 @ 1 = &
+  2 bank 33 :@ bank loadReply ! & 0 bank 33 :@
+  1 bank 34 :@ bank loadReply ! & 0 bank 34 :@
+  2147483739 bank 32 :@ bank loadReply ! &
+} ::testPacket
+testPacket & &loadPacket compileTree &loadReply compileTree &awaitLoad compileTree testPacket &

@@ -1,0 +1,20 @@
+// Model the wire from SCLK, MOSI and both chip selects alone.
+[ 2147549212 2147549208 2147483648 2147483652 ] :requests
+[ 2 0 219712 178 ] :answers
+6 8 vector :wire
+{ i let spiPins 1 @ :pins wire 0 @ :j |
+  pins 2 mod 1 != pins 8 / wire 1 @ != | csPin 1 @ 2 mod wire 1 @ = |
+  { | 1 wire 2 :@ } if
+  i 32 < { | wire 3 @ 2 * pins 2 / 2 mod + wire 3 :@ } {
+    | pins 2 bitAnd { | 1 wire 2 :@ } if
+  } ifelse
+  i 47 = {
+    | requests j @ wire 3 @ != { | 1 wire 2 :@ } if
+    0 wire 3 :@ answers j @ wire 4 :@
+  } if
+  i 48 >= {
+    | pins wire 4 @ 2147483648 / 4 * + spiPins 1 :@
+    wire 4 @ 2 * 4294967295 bitAnd wire 4 :@
+  } if
+  i 79 = { | j 1 + wire 0 :@ } if
+} ::spiSim

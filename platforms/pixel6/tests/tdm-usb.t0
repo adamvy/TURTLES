@@ -1,0 +1,38 @@
+  rx 12 n bytes$ " .chip" =$ {
+    | tx 0 chipState 0 @ >$ " /" +$ chipState 1 @ >$ +$ " /" +$ chipState 2 @ >$ +$
+    " /" +$ chipState 3 @ >$ +$ " /" +$ preload 1 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .rates" =$ {
+    | tx 0 clockTrace 0 @ >$ " /" +$ clockTrace 1 @ >$ +$ " /" +$ clockTrace 2 @ >$ +$
+    " /" +$ clockTrace 3 @ >$ +$ " /" +$ clockTrace 4 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .faults" =$ {
+    | tx 0 clockTrace 5 @ >$ " /" +$ clockTrace 6 @ >$ +$ " /" +$ clockTrace 7 @ >$ +$
+    " /" +$ clockTrace 8 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .first" =$ {
+    | tx 0 firstState 0 @ >$ " /" +$ firstState 1 @ >$ +$ " /" +$ firstState 2 @ >$ +$
+    " /" +$ firstState 3 @ >$ +$ " /" +$ firstState 4 @ >$ +$ " /" +$ firstState 5 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .before" =$ {
+    | tx 0 beforeSignal 0 @ >$
+    " /" +$ beforeSignal 1 @ >$ +$
+    " /" +$ beforeSignal 2 @ >$ +$
+    " /" +$ beforeSignal 3 @ >$ +$
+    " /" +$ beforeSignal 4 @ >$ +$
+    " /" +$ beforeSignal 5 @ >$ +$
+    " /" +$ beforeSignal 6 @ >$ +$
+    " /" +$ beforeSignal 7 @ >$ +$
+    message done<-
+  } if
+  rx 12 n bytes$ " .after" =$ {
+    | tx 0 afterSignal 0 @ >$
+    " /" +$ afterSignal 1 @ >$ +$
+    " /" +$ afterSignal 2 @ >$ +$
+    " /" +$ afterSignal 3 @ >$ +$
+    " /" +$ afterSignal 4 @ >$ +$
+    " /" +$ afterSignal 5 @ >$ +$
+    " /" +$ afterSignal 6 @ >$ +$
+    " /" +$ afterSignal 7 @ >$ +$
+    message done<-
+  } if

@@ -1,0 +1,13 @@
+{ :done rx tx n |
+  n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  rx 12 n bytes$ " .info" =$ {
+    | tx 0 audioRoutes >$ " /" +$ ampMask >$ +$ " /" +$ ampDT 12 @ >$ +$
+    " /" +$ ampDT 13 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .pins" =$ clientReady & ampBanks & {
+    | tx 0 spiPins 0 reg32 65536 mod >$ " /" +$ spiPins 4 reg32 16 mod >$ +$
+    " /" +$ csPin 1 1 pinLevel >$ +$ " /" +$ leftPin 4096 8 pinLevel >$ +$
+    " /" +$ rightPin 268435456 128 pinLevel >$ +$ message done<-
+  } if
+  tx 2 " unavailable" message
+} consoleFlags 0 :@

@@ -1,0 +1,5 @@
+  rx 12 n bytes$ " .load" =$ {
+    | tx 0 authLog 0 @ >$ " /" +$ authLog 1 @ >$ +$ " /" +$ authLog 2 @ >$ +$
+    " /" +$ authLog 4 @ >$ +$ " /" +$ authLog 5 @ >$ +$ " /" +$ authLog 6 @ >$ +$
+    " /" +$ authLog 7 @ >$ +$ " /" +$ authLog 8 @ >$ +$ message done<-
+  } if

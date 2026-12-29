@@ -1,0 +1,19 @@
+// gs101-aoc.dtsi. Match the one AP-to-AoC mailbox and all sixteen links.
+4 8 vector :bellDT
+{ :stop b p let p 95 @ :links 0 :owner |
+  p len 98 != { | stop<- } if
+  b p 1 @ " google,mailbox-whitechapel" textAt {
+    | b p 2 @ 392822784 4096 regionUSB b p 93 @ " aoc2ap" textAt &
+    b p 94 @ numAt 1 = & bellDT 0 @ ! & { | b p 14 @ numAt bellDT 0 :@ }
+    { | -1 bellDT 0 :@ } ifelse
+  } if
+  b p 1 @ " google,aoc" textAt {
+    | b p 96 @ numAt 16 != b p 97 @ " aoc2ap" textAt ! |
+    b links sizeAt 128 != | bellDT 1 @ | { | -1 bellDT 1 :@ stop<- } if
+    b links cellBE :owner
+    0 15 { i let links i 8 * + :a |
+      b a cellBE owner != b a 4 + cellBE i != | { | -1 bellDT 1 :@ stop<- } if
+    } for owner bellDT 1 :@
+  } if
+} ::readBell
+{ | bellDT 0 @ 0 > bellDT 0 @ bellDT 1 @ = & } ::bellReady

@@ -1,0 +1,11 @@
+{ let 0 :req 0 :n 0 :pauses |
+  { | req } { v | v :req n++ } { | 1 } cycleDemand
+  n 2 = & req 0 = & demandLog 4 @ 1 = &
+  0 demandLog 0 :@
+  { | 0 } { v | v :req n++ } { | pauses++ 1 } cycleDemand ! &
+  pauses 20 = & n 4 = & req 0 = & demandLog 3 @ 0 = &
+  0 demandLog 0 :@
+  { | 1 } { v | n++ } { | 1 } cycleDemand ! & n 4 = &
+  0 demandLog 0 :@
+} ::testDemand
+testDemand & &cycleDemand compileTree testDemand &

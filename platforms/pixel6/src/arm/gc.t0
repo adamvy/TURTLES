@@ -1,0 +1,201 @@
+// Cursor (zero during a turn), then optional stationary root holder.
+// The legacy explicit-policy collector owns its own root protocol.
+{ s | s elementBytes 8 = s address s 24 + = & } ::ownsWords
+{ s | 16 s 0 :@ } ::emptySpace
+{ n let n 2 + 8 vector :s | s emptySpace s } ::wordSpace
+{ p s let p s address - :off | off 0 >= off s len 8 * < & } ::inSpace
+{ s | s 0 @ 8 / 2 - } ::spaceUsed
+{ s | s len 8 * s 0 @ - } ::spaceFree
+// Root holders are stationary paired arrays. Explicit copy plans currently
+// require type closures and their environments to stay stationary too.
+{ n | n 2 * 0 []WithValue } ::rootSet
+{ | haltVM } ::stopCopy
+{ p a b | p a = p b = | p a inSpace | p b inSpace | } ::inEither
+// Types come from the root or slot, never a guess based on pointer bits.
+// Only bounds and alignment are checked. The caller supplies object starts.
+{ p n s let p s address - :i | p 8 mod i 16 < | i s 0 @ n - > | &stopCopy if } ::checkBody
+
+{ p let p 8 + fetch64 :tag | p fetch64 tag { | tag Block as as } if } ::loadValue
+// Calls and literals refer to the same paired cells after a flip.
+// Keep the value stack in place. Caller cells are spilled during .collect.
+{ p t let 0 8 vector :d p loadValue t .move :v |
+  p 2 8 d view ! &stopCopy if v d 0 :@ v type Integer != v type & d 1 :@
+} ::relocateCell
+{ p t | } ::dropCell
+{ p from t |
+  p 8 + fetch64 from inSpace &stopCopy if
+  p t p fetch64 from inSpace &relocateCell &dropCell ifelse
+} ::visitCell
+{ from t cut count let literals :p |
+  { | p cut != } { | p from t visitCell p 16 + fetch64 :p } while
+  0 count 1 - { i | stackAddress i 16 * + from t visitCell } for
+} ::traceCells
+
+// Kind 1 passes bits through. [copy] supplies a leaf policy. [shell init]
+// opts into shared forwarding and requires two words. Old word 1 becomes
+// [width:2 | kind:14 | address:48]. New word 0 links pending copies, then takes the
+// original word 0 back. Old array length and backing remain readable.
+// Store .copy results immediately, inspect children only in .after.
+// The source is consumed. A failed initializer halts the VM.
+281474976710656 :pointerRange
+{ from into types explicit roots cut count let 0 :head 0 :weak 0 :later
+    0 :old 0 :new 0 :kind 0 :plan 0 :mark 0 :slot
+  { | 0 } :zero
+  { | old } :same
+  { | old from into plan 0 @ () :new
+    new into inSpace ! &stopCopy if
+    head into new into address - 8 / :@
+    // Keep the original packed word stride readable until initialization.
+    mark -8 = 16384 * kind + pointerRange * new + from slot :@
+    old :head new
+  } :link
+  { let types mark pointerRange / 16384 mod @ :other |
+    other ! &stopCopy if
+    other 0 @ plan 0 @ != other 1 @ plan 1 @ != | &stopCopy if
+    mark pointerRange mod
+  } :forwarded
+  { | old 16 from checkBody old from address - 8 / 1 + :slot from slot @ :mark
+    mark pointerRange >= forwarded weak zero & link | ifelse
+  } :linkedCopy
+  { | old weak from into plan 0 @ () } :leaf
+  { | plan 1 @ linkedCopy leaf ifelse } :reference
+  { | types kind @ :plan kind 2 < plan ! | &stopCopy if old reference zero ifelse } :typed
+  { value policy self | value :old policy :kind kind 1 = same typed ifelse value type as } :copy
+  { v self let v type :ty |
+    ty from into inEither &stopCopy if
+    ty 8 + fetch64 from into inEither &stopCopy if
+    v self ty .copy
+  } :move
+  { v k self | v into inSpace &stopCopy if
+    v from inSpace { | v k self .copy } { | v } ifelse
+  } :owned
+  { m | m switch$
+    'copy copy 'move move 'owned owned
+    'after { action self |
+      weak action ! | &stopCopy if
+      later ! { | [ ] :later } if action later later len :@ 1
+    }
+    &stopCopy
+  end } :target
+  { | head :old old 8 + fetch64 :mark mark pointerRange mod :new
+    new fetch64 :head old fetch64 into new into address - 8 / :@
+    old new target types mark pointerRange / 16384 mod @ 1 @ () ! &stopCopy if
+  } :initialize |
+  types len 16384 > into address into len 8 * + pointerRange > | &stopCopy if
+  explicit {
+    | 0 roots len 2 / 1 - { k let k 2 * :i |
+      roots i @ roots i 1 + @ target .copy roots i :@
+    } for
+  } {
+    | from target cut count traceCells
+    0 roots len 1 - { i | roots i @ target .move roots i :@ } for
+  } ifelse
+  { | head } initialize while
+  later { | 1 :weak 0 later len 1 - { i | later i @ () ! &stopCopy if } for } if
+  1
+} ::traceRoots
+
+// Run only between turns. Roots and policies are stationary and typed.
+{ from into types explicit let literals :cut 0 :count { self | from } :active
+  { let dup :roots | from into types explicit roots cut count traceRoots } :trace
+  { roots self |
+    from 0 @ 16 < into 0 @ 16 < | roots type Array != | roots len 2 mod explicit & |
+    roots from into inEither | roots 16 + fetch64 from into inEither | &stopCopy if
+    explicit ! roots from 1 @ != & &stopCopy if
+    depth :count into emptySpace roots into trace withArena ! &stopCopy if drop
+    from emptySpace from into :from :into 1
+  } :collect |
+  from ownsWords ! into ownsWords ! | from into = | into spaceUsed | &stopCopy if
+  { m | m switch$
+    'active active
+    'used { self | from spaceUsed }
+    'collect collect
+    { self | 0 }
+  end }
+} ::makeHeap
+{ from into types | from into types 1 makeHeap } ::copyingArena
+
+// Shallow-copy the parent before the old parent field becomes a forward.
+{ old n into let n allot :p | old 8 + fetch64 into p into address - 8 / 1 + :@ p } ::rawShell
+{ old from into | old 16 into rawShell } ::closureShell
+{ old from into let old fetch64 40 + fetch64 1 + 16 * :bytes |
+  old bytes from checkBody old bytes into rawShell
+} ::frameShell
+{ p t | p { | p 8 - 3 t .owned 8 + } { | 0 } ifelse } ::copyParent
+{ old new t let 0 8 vector :d |
+  new 2 8 d view ! &stopCopy if d 1 @ t copyParent d 1 :@ 1
+} ::copyClosure
+
+// A frame has an owner and parent, followed by ordinary paired slots.
+// Zero-filled type words denote Integer. The owner provides only the count.
+{ old new t let new fetch64 40 + fetch64 :n 0 8 vector :d |
+  new n 1 + 2 * 8 d view ! &stopCopy if d 1 @ t copyParent d 1 :@
+  1 n { i let old i 16 * + loadValue t .move :v |
+    v d i 2 * :@ v type Integer != v type & d i 2 * 1 + :@
+  } for 1
+} ::copyFrame
+
+// Strings are immutable. Their old length can hold a forwarding address.
+{ :done old weak from into let 0 :n 0 :new |
+  old 16 from checkBody old len :n
+  n into inSpace { | n done<- } if
+  n 0 < n from 0 @ > | &stopCopy if old n 9 + from checkBody
+  weak { | 0 done<- } if
+  old " " +$ :new new from old from address - 8 / :@ new
+} ::copyString
+{ allowed | [ { old weak from into |
+    old from into inEither allowed old indexOf 0 < | &stopCopy if old
+  } ] } ::stationary
+{ old from into let old len :n old 8 + fetch64 :cap 0 :data |
+  old 24 from checkBody old 16 + fetch64 :data
+  n 0 < n from len > | &stopCopy if
+  cap -8 = {
+    | data old 24 + != &stopCopy if old n 3 + 8 * from checkBody n 8 vector
+  } {
+    | cap n < cap from len > | &stopCopy if
+    cap { | data cap 16 * from checkBody } if n 0 []WithValue
+  } ifelse
+} ::arrayShell
+{ kind | [ &arrayShell { old new t |
+  0 old len 1 - { i | old i @ kind t .copy new i :@ } for 1
+} ] } ::arrayOf
+// Packed vectors contain no references. Their element width is available
+// until the last read. A borrowed backing must stay with its stationary owner.
+{ :done old weak from into let old 8 + fetch64 :cap old len :n 0 :v |
+  old 24 from checkBody cap into inSpace { | cap done<- } if
+  old address old 24 + != cap 0 >= | n 0 < | n from 0 @ > | &stopCopy if
+  old 24 n cap * - from checkBody weak { | 0 done<- } if
+  n cap neg vector :v
+  0 n 1 - { i | old i @ v i :@ } for
+  v from old from address - 8 / 1 + :@ v
+} ::copyVector
+{ old new t | 0 old len 1 - { i | old i @ t .move new i :@ } for 1 } ::copyArray
+[ 0 0 [ &closureShell &copyClosure ] [ &frameShell &copyFrame ] [ &copyString ]
+  [ &arrayShell &copyArray ] [ &copyVector ] ] :systemTypes
+[ systemTypes { x | x } do ] :lexicalTypes
+{ roots from into let from into systemTypes 0 makeHeap :heap |
+  roots type Array != roots from into inEither | from spaceUsed | &stopCopy if
+  from 1 @ into 1 @ | roots 16 + fetch64 from into inEither | &stopCopy if
+  roots from 1 :@ roots into 1 :@ heap
+} ::systemHeap
+
+// An event returns one success flag. Inputs are stable, outputs are typed
+// roots or scalars. Check headroom before entry, never move a live activation.
+{ roots heap reserve let { | roots heap .collect drop } :collect |
+  { event |
+    heap .active spaceFree reserve < collect if
+    heap .active event withArena
+  }
+} ::turns
+
+// Parse, publish names and install code between events. Mutate managed
+// graphs only inside a turn. Between events their only persistent owners
+// are registered slots, the value stack and tracked literal/binding cells.
+// Type closures, raw views, firmware and hardware storage stay stationary.
+// A top-level block may consume operands and leave any number of results.
+// It stays on the stack until after collection so it too can move.
+{ roots heap reserve let { | roots heap .collect drop } :collect |
+  { | heap .active spaceFree reserve < collect if
+    heap .active swap withValues ! &stopCopy if
+  }
+} ::events

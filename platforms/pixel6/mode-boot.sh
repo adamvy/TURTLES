@@ -8,6 +8,7 @@ name=wifi-mode
 test -z "${PYTHONOPTIMIZE:-}"
 python3 preflight.py "$name" --image-only
 test "$(cat /sys/class/video4linux/video0/name)" = 'Insta360 Link 2C Pro: Insta360 '
+test "$(readlink -f "${TURTLES_CAMERA:?Select the dedicated phone camera}")" = /dev/video0
 test -r /dev/video0
 "$P/adb" -s "$serial" reboot bootloader
 for i in {1..25}; do

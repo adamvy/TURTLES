@@ -1,0 +1,22 @@
+  rx 12 n bytes$ " .state" =$ {
+    | clientReady ! client 0 @ 6 != | boxState 0 @ | tablesReady ! |
+      sharedBoot | arenaLeft 550000 < | { | tx 2 " unavailable" message done<- } if
+    ticks :s
+    client { addr | addr audioPages } openBox {
+      | { k | k audioDirectory } { f | f aocStatus } ipcExchange drop
+      queueState 0 @ 1 <= queueState 0 @ 7 = | { | { addr | addr audioPages } closeBox drop } if
+    } if
+    ticks s - 1000000 * tickRate / :s
+    tx 0 boxState 0 @ >$ " /" +$ queueState 0 @ >$ +$ " /" +$ queueState 1 @ >$ +$
+    " /" +$ queueState 7 @ >$ +$ " /" +$ s >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .aoc" =$ {
+    | tx 0 aocReply 0 @ >$ " /" +$ aocReply 1 @ >$ +$ " /" +$ aocReply 2 @ >$ +$
+    " /" +$ aocReply 3 @ >$ +$ " /" +$ aocReply 4 @ >$ +$ " /" +$ aocReply 5 @ >$ +$
+    " /" +$ aocReply 6 @ >$ +$ " /" +$ aocReply 7 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .result" =$ {
+    | tx 0 queueState 2 @ >$ " /" +$ queueState 3 @ >$ +$ " /" +$ queueState 4 @ >$ +$
+    " /" +$ queueState 5 @ >$ +$ " /" +$ queueState 6 @ >$ +$ " /" +$ queueState 8 @ >$ +$
+    " /" +$ queueState 9 @ >$ +$ " /" +$ queueState 10 @ >$ +$ message done<-
+  } if

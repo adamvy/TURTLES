@@ -19,8 +19,8 @@ scratch 262142 0 1 s2Leaf & scratch 65535 @ 144 = & scratch 262143 0 1 s2Leaf ! 
 scratch 262143 2 0 s2Leaf & scratch 65535 @ 16 = & scratch 0 0 3 s2Leaf ! &
 5 8 vector :watch 1 watch 2 :@ 2 watch bankFixture s2Bank ! & 0 watch 2 :@
 4 watch bankFixture s2Bank ! & 2 watch bankFixture s2Bank :domain
-8192 1 wireOut outLog shadowMap 1 domain .s2Page :tx
-4096 0 wireIn inLog shadowMap 0 domain .s2Page :rx
+8192 1 wireOut outLog shadowMap 1 sharedStorage 71 domain .s2Part :tx
+4096 0 wireIn inLog shadowMap 0 sharedStorage 47 domain .s2Part :rx
 0 exchangeFixture tx rx 9 42 stationControl :ctl
 ssid 2 513 node ctl wifiStation :sta
 30 4 vector :slots 4 4 vector :cursor 6 4 vector :msg

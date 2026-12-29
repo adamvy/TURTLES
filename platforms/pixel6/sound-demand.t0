@@ -1,0 +1,31 @@
+// request_aoc_on and wait_for_aoc_status, GS101 aoc_v1.c.
+// Only claim an idle request. Release our request on either success or timeout.
+0 4 vector :demandBank
+5 8 vector :demandLog
+{ :stop want query nap let 0 :v |
+  0 20 { n |
+    query () :v
+    v 0 != want = { | 1 stop<- } if
+    n 20 < { | nap () ! { | 0 stop<- } if } if
+  } for 0
+} ::awaitDemand
+{ :stop query request nap let 0 :ok 0 :v ticks :start |
+  demandLog 0 @ { | 0 stop<- } if
+  1 demandLog 0 :@
+  query () :v v demandLog 1 :@ v { | 0 stop<- } if
+  2 demandLog 0 :@
+  1 request ()
+  1 query nap awaitDemand :ok
+  ticks start - 1000000 * tickRate / demandLog 2 :@
+  0 request ()
+  ok demandLog 3 :@
+  0 query nap awaitDemand demandLog 4 :@
+  3 demandLog 0 :@ ok demandLog 4 @ &
+} ::cycleDemand
+{ :stop |
+  aocDemandBank 0 @ 1 != loadStatus 0 @ 5 != | loadStatus 2 @ | loadStatus 3 @ |
+  aocReply 0 @ 7 != | aocReply 7 @ | demandLog 0 @ | { | 0 stop<- } if
+  391970816 17 4 demandBank view ! { | 0 stop<- } if
+  { | demandBank 64 reg32 } { v | v demandBank 0 :@ fence }
+  { | 50000 settle 50000 settle & } cycleDemand
+} ::powerTrial

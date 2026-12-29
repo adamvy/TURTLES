@@ -1,0 +1,11 @@
+9 4 vector :dspMock
+{ right addr value |
+  addr 45887488 >= addr 45887580 <= & value 4294967295 = & { | dspMock 0 @ 1 + dspMock 0 :@ } if
+  addr 45887808 = value 0 = & { | 1 dspMock 1 :@ } if
+  addr 45879296 = { | dspMock 0 @ 20 = dspMock 1 @ & { | value dspMock 2 :@ } if } if
+  addr 45613072 = { | value dspMock 5 :@ } if
+  addr 77856 = { | 2 value - dspMock 6 :@ } if
+} ::chipPut
+{ right addr | addr switch 77828 { | dspMock 6 @ } 41943672 { | dspMock 7 @ } 41943676 { | dspMock 8 @ } 45879296 { | dspMock 2 @ } 8212 { | dspMock 3 @ }
+  41944960 { | dspMock 2 @ 513 = dspMock 4 @ 0 = & 2 * } { | 0 } end ()
+} ::chipGet

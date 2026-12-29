@@ -1,0 +1,55 @@
+// Fixed Google AoC control channel. The default action only reads state.
+2048 4 vector :msgStorage
+0 4 vector :msgPage
+8 8 vector :aocReply
+{ :stop call let msgStorage address 4095 + 4096 / 4096 * :base 0 :rc |
+  dirPage 7 @ msgPage len | base msgStorage address < |
+  base 4096 + msgStorage address 8192 + > | base 4294963200 > | { | 0 stop<- } if
+  base 1024 4 msgPage view ! { | 0 stop<- } if
+  98304 txPage 8 :@ 1 txPage 12 :@ base txPage 16 :@ 1 txPage 18 :@ fence
+  280 call () :rc rc aocReply 1 :@ rc { | 0 stop<- } if
+  35 queueState 1 :@
+  285 call () queuePages 2048 :@ 286 call () queuePages 2049 :@ 1
+} ::attachSender
+{ :stop call seq bytes expect let queuePages :q 5 :work 0 :rc 0 :rx 0 :tx ticks :t |
+  bytes q 2050 :@ fence seq 65536 * q 2176 :@ fence
+  1 24 { i |
+    ticks t - tickRate 4 / > { | 0 stop<- } if
+    work call () :rc rc aocReply 2 :@ 6 :work
+    rc -14 != rc -15 != & { | 0 stop<- } if fence
+    q 1024 @ 65536 / :rx q 3072 @ 65536 / :tx
+    rx aocReply 3 :@ tx aocReply 4 :@
+    rc -15 = tx seq = & rx seq 1 + = expect ! | & {
+      | fence q seq 2 * 3071 + @ 0 = stop<-
+    } if
+  } for 0
+} ::sendControl
+{ :stop call active let 0 :next queuePages :q msgPage :m 0 1 vector :name 0 1 vector :target
+    " com.android.trusty.gsa.hwmgr.aoc" :port 0 :remote |
+  1 aocReply 0 :@ call attachSender ! { | 0 stop<- } if
+  2 aocReply 0 :@
+  1024 m 0 :@ 53 m 1 :@ 264 m 3 :@ 3 m 4 :@ 256 m 5 :@
+  port 8 + port len 1 name view m address 24 + 256 1 target view & ! { | 0 stop<- } if
+  0 port len 1 - { i | name i @ target i :@ } for
+  call 1 280 1 sendControl ! { | 0 stop<- } if
+  3 aocReply 0 :@
+  q 1027 @ 1 != q 1028 @ 44 != | q 5120 @ 53 != | q 5121 @ 53 != |
+  q 5122 @ | q 5123 @ 28 != | q 5124 @ 4 != | q 5125 @ 20 != |
+  q 5126 @ 1024 != | { | 0 stop<- } if
+  q 5127 @ aocReply 5 :@ q 5128 @ :remote
+  q 5127 @ remote 0 = | remote 53 = | q 5129 @ 8 < | q 5130 @ 0 = | { | 0 stop<- } if
+  4 aocReply 0 :@
+  remote m 1 :@ 8 m 3 :@ 1 m 4 :@ 0 m 5 :@
+  call 2 24 1 sendControl ! { | 0 stop<- } if
+  5 aocReply 0 :@
+  // Trusty handle_tx_msg uses source 0. The reply targets our one bound local channel.
+  q 1029 @ 2 != q 1030 @ 28 != | q 6144 @ 0 != | q 6145 @ 1024 != |
+  q 6146 @ | q 6147 @ 12 != | q 6148 @ 2147483649 != | { | 0 stop<- } if
+  q 6149 @ aocReply 6 :@ q 6149 @ q 6150 @ 2 > | { | 0 stop<- } if
+  q 6150 @ aocReply 7 :@ 6 aocReply 0 :@
+  call remote active () :next next 3 < next 31 > | { | 0 stop<- } if
+  53 m 1 :@ 12 m 3 :@ 5 m 4 :@ 4 m 5 :@ remote m 6 :@
+  call next 28 0 sendControl ! { | 0 stop<- } if
+  7 aocReply 0 :@ 1
+} ::aocChannel
+{ call | call { f ep | 3 } aocChannel } ::aocStatus

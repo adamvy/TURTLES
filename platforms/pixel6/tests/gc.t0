@@ -1,0 +1,121 @@
+// A node holds an immediate and a dynamically described edge.
+{ :fail old new target |
+  old len 3 != { | 0 fail<- } if
+  old 0 @ 1 target .copy new 0 :@
+  old 1 @ old 2 @ target .copy new 1 :@
+  old 2 @ new 2 :@ 1
+} ::copyNode
+[ 0 0 [ &arrayShell &copyNode ] [ &arrayShell &copyNode ] ] :nodeTypes
+{ :fail let 4096 wordSpace :src src 4096 wordSpace nodeTypes copyingArena :gc
+    2 rootSet :r 0 :bits 0 :a 0 :b
+    { let 3 8 vector :x 3 8 vector :y |
+      x x 0 :@ y x 1 :@ 3 x 2 :@
+      -9223372036854775808 y 0 :@ x y 1 :@ 2 y 2 :@
+      x r 0 :@ 2 r 1 :@ x r 2 :@ 3 r 3 :@ 1
+    } :build |
+  src build withArena ! { | 0 fail<- } if
+  r 0 @ :bits r gc .collect r 0 @ :a a 1 @ :b
+  a bits != & a r 2 @ = & a 0 @ bits = & b 1 @ a = & b 0 @ -9223372036854775808 = &
+  77 a 0 :@ r gc .collect & r 0 @ a != & r 0 @ r 2 @ = &
+  r 0 @ 0 @ 77 = & r 0 @ 1 @ 1 @ r 0 @ = &
+} ::cycleCheck
+cycleCheck &
+
+// A child frame captures step. Its parent contains a cycle through inc.
+{ let 40 :count " Tur" " tles" +$ :name 4 :kind 0 :inc |
+  { let 1 :step | { | count step + :count name count inc } } () :inc
+  inc { | count }
+} ::counter
+2 arrayOf lexicalTypes 7 :@
+" stationary" :caption 8 8 vector :fixed
+[ caption fixed ] stationary lexicalTypes 8 :@
+{ fn | fn 8 + fetch64 8 - } ::ownerBase
+{ :fail let 4096 wordSpace :src 4096 wordSpace :dst src dst lexicalTypes copyingArena :gc
+    5 rootSet :r
+    &counter entry :original &counter source :literal fixed address :addr
+    { let counter :get :inc [ inc ] :both |
+      inc both 1 :@ get both 2 :@
+      inc r 0 :@ 2 r 1 :@ both r 2 :@ 7 r 3 :@ inc Integer as r 4 :@ 1 r 5 :@
+      caption r 6 :@ 8 r 7 :@ fixed r 8 :@ 8 r 9 :@ 1
+    } :build
+    { let r :live live 0 @ :inc live 2 @ :both |
+      inc both 0 @ = inc both 1 @ = &
+      inc () inc = swap 41 = & swap " Turtles" =$ & &
+      both 2 @ () 41 = & inc both 4 :@ both len 5 = &
+    } :advance
+    { let r 0 @ :inc " New" " text" +$ :garbage [ inc inc ] :temp |
+      inc () temp 0 @ = swap 41 > & swap " Turtles" =$ & garbage len 7 = &
+    } :step
+    0 :before 0 :bits 0 :text 0 :next 0 :live |
+  src build withArena ! { | 0 fail<- } if
+  r 0 @ :bits r 2 @ 2 @ ownerBase 32 + fetch64 :text
+  r gc .collect drop
+  r :live live 0 @ :next
+  next bits != live 4 @ bits = & live 6 @ caption = & live 8 @ address addr = &
+  next ownerBase 8 + fetch64 8 - live 2 @ 2 @ ownerBase = &
+  live 2 @ 2 @ ownerBase 32 + fetch64 text != &
+  src spaceUsed ! & gc .active dst = &
+  2 src len 1 - { i | -1 src i :@ } for
+  dst advance withArena &
+  arenaLeft :before
+  1 32 { i let i 2 mod { | dst } { | src } ifelse :space arenaLeft :start |
+    space step withArena r gc .collect & arenaLeft start = & ! { | 0 :before } if
+  } for
+  r :live before 0 != & live 2 @ 2 @ () 73 = &
+  live 2 @ 4 @ live 0 @ = & live 4 @ bits = &
+  &counter entry original = & &counter source literal =$ &
+} ::lexicalCheck
+lexicalCheck &
+&traceRoots compileTree &traceRoots compiled? &
+&copyNode compileTree &copyingArena compileTree &wordSpace compileTree
+&cycleCheck compileTree &cycleCheck compiled? & cycleCheck &
+&counter compileTree &copyClosure compileTree &copyFrame compileTree &copyString compileTree
+&lexicalCheck compileTree &counter compiled? & lexicalCheck &
+
+// Scratch cannot publish definitions or code. The same vector remains reusable.
+512 8 vector :work
+{ | 3 8 vector len 3 = } ::ok
+{ | 512 8 vector len 512 = } ::tooLarge
+{ | work &ok withScratch } ::nestedScope
+{ | " 1" eval } ::nestedEval
+{ | 1 " invalid" const 1 } ::nestedBind
+{ | [ 3596551104 ] &ok install 1 } ::nestedInstall
+{ let &ok entry :original arenaLeft :before |
+  work &ok withScratch
+  work &nestedScope withScratch ! &
+  work &tooLarge withScratch ! &
+  work &nestedBind withScratch ! &
+  work &nestedEval withScratch ! &
+  work &nestedInstall withScratch ! &
+  work &ok withScratch &
+  before arenaLeft = & original &ok entry = &
+} ::checked
+checked &
+&ok compileTree &tooLarge compileTree &checked compileTree checked &
+
+[ 1 ] :pinnedArray
+{ | 2 pinnedArray 1 :@ 1 } ::growFixed
+{ let [ 1 ] :a | 2 a 2 :@ a 2 @ 2 = } ::growLocal
+64 wordSpace :managed
+work &growLocal withScratch & managed &growLocal withArena &
+managed &nestedEval withArena ! & managed &nestedBind withArena ! &
+managed &nestedInstall withArena ! & managed &growFixed withArena ! &
+pinnedArray len 1 = & managed &ok withArena &
+
+// A growing backing that immediately follows the header remains valid.
+1 arrayOf lexicalTypes 9 :@
+// Initialize different child types without consulting any allocation record.
+{ a b t | a 0 @ 4 t .copy b 0 :@ a 1 @ 9 t .copy b 1 :@ 1 } ::pairCopy
+[ &arrayShell &pairCopy ] lexicalTypes 10 :@
+{ :fail let 4096 wordSpace :src src 4096 wordSpace lexicalTypes copyingArena :gc
+    1 rootSet :holder holder :identity fixed address :p
+    { let [ ] :a | 42 a 1 :@
+      [ " Tu" " rtles" +$ a ] holder 0 :@ 10 holder 1 :@ 1
+    } :build 0 :bits |
+  123456 fixed 0 :@ src build withArena ! { | 0 fail<- } if
+  holder 0 @ 0 @ :bits holder gc .collect
+  2 src len 1 - { i | -1 src i :@ } for
+  holder identity = & holder 0 @ 0 @ bits != & holder 0 @ 0 @ " Turtles" =$ &
+  holder 0 @ 1 @ 1 @ 42 = & fixed address p = & fixed 0 @ 123456 = &
+} ::soleRoot
+soleRoot & &soleRoot compileTree soleRoot &

@@ -1,6 +1,6 @@
 // CPU fixture only. QEMU virt PL011, no passthrough. Fixed 64-byte records.
 prim_receive_test:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     mov x1, #0x09000000
     mov x2, #64
@@ -11,10 +11,10 @@ test_wait:
     strb w3, [x0], #1
     subs x2, x2, #1
     b.ne test_wait
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     ret
 prim_send_test:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
     mov x1, #0x09000000
     mov x2, #64
@@ -25,5 +25,5 @@ test_write:
     str w3, [x1]
     subs x2, x2, #1
     b.ne test_write
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     ret

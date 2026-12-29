@@ -1,0 +1,36 @@
+// Trusty virtio resource table v1. Read metadata only, never follow a device address.
+{ :fail page bytes let page 1 @ :count 0 :found 0 :off 0 :i 0 :rings 0 :end |
+  page elementBytes 4 != bytes 20 < | bytes page len 4 * > |
+  page 0 @ 1 != | count 1 < | count bytes 16 - 4 / > | { | 0 fail<- } if
+  16 count 4 * + :end
+  0 count 1 - { j |
+    page j 4 + @ :off
+    off end < off 4 mod | bytes off 4 fits ! | { | 0 fail<- } if
+    off 4 + :end off 4 / :i
+    page i @ 3 = {
+      | bytes off 28 fits ! { | 0 fail<- } if
+      page i 6 + @ 256 / 256 mod :rings
+      off 28 + rings 20 * + page i 5 + @ + :end
+      end bytes > { | 0 fail<- } if
+      page i 1 + @ 13 = {
+        | found rings 2 != | { | 0 fail<- } if
+        i :found
+      } if
+    } if
+  } for found
+} ::findIPC
+// One dedicated zero page for GET_DESCR, separate from the two message pages.
+2048 4 vector :dirStorage
+0 4 vector :dirPage
+8 8 vector :dirState
+{ :stop let dirStorage address 4095 + 4096 / 4096 * :base |
+  boxState 0 @ 2 != dirState 0 @ | { | 0 stop<- } if
+  1 dirState 0 :@
+  base dirStorage address < base 4096 + dirStorage address 8192 + > |
+  base 4294963200 > | { | 0 stop<- } if
+  base 1024 4 dirPage view ! { | 0 stop<- } if
+  0 1023 { i | dirPage i @ txPage i @ | { | 0 stop<- } if } for
+  // Sender 0, WB normal inner-shareable. Endpoint 0x8000, RW. Tag and flags zero.
+  3080192 txPage 0 :@ 1 txPage 7 :@ 163840 txPage 8 :@ 48 txPage 9 :@
+  1 txPage 12 :@ 1 txPage 13 :@ base txPage 16 :@ 1 txPage 18 :@ fence 1
+} ::prepareDirectory

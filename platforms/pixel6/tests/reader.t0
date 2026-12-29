@@ -1,0 +1,51 @@
+// A delimiter is exactly one Unicode separator. All positions are bytes.
+1 2 + 3 + 4 + 5　+﻿6 + 21 = &
+" ip_  " eval 4 = & " ip_　" eval 6 = &
+"  a b" "  a b" =$ & """ one"two""three""" """ one"two""three""" =$ &
+/* The terminator must be a word: x*/ 0 0 */ 42 42 = &
+{ x | x 2 * } ::readerDouble
+&readerDouble source " { x | x 2 * }" =$ &
+{ x | x i[ 7 emit ] + } ::immediateReader
+35 immediateReader 42 = &
+{ x | x { y | x y + } } ::makeOffset
+21 makeOffset () 42 = &
+{ | " 20 1 + readerDouble" eval } ::nestedReader
+nestedReader 42 = & &nestedReader compileTree nestedReader 42 = &
+&readerDouble compileTree 21 readerDouble 42 = &
+" 3 // end-of-input" eval 3 = &
+
+// Decode malformed input one byte at a time, without advancing past EOF.
+4 1 vector :broken
+255 broken 0 :@ 194 broken 1 :@ 160 broken 2 :@ 97 broken 3 :@
+broken 0 4 bytes$ :raw
+raw 0 nextRune 1 = swap 65533 = & &
+raw 1 nextRune 3 = swap 160 = & &
+raw 4 nextRune 4 = swap -1 = & &
+raw 1 nextCharPos 3 = & raw -1 nextCharPos 4 = &
+{ text i sep width a b next scan let 0 :x 0 :y 0 :z |
+  text i sep width scan () :z :y :x x a = y b = & z next = &
+} ::spanIs
+{ scan |
+  raw 0 0 0 0 1 3 scan spanIs raw 3 0 0 3 4 4 scan spanIs &
+  "   " 0 0 0 -1 2 2 scan spanIs &
+  " x" 0 34 1 -1 1 1 scan spanIs &
+  " x" 0 42 0 -1 1 1 scan spanIs &
+  " */ next" 0 42 0 0 2 3 scan spanIs &
+  " ab]z" 0 93 1 0 2 3 scan spanIs &
+} ::checkReader
+// The scanner returns offsets only. A warmed scan should not retain frames.
+{ let 0 :k 0 :before 1 :ok
+    { | k 1000 < } :more
+    { | raw 0 0 0 0 1 3 &readSpan spanIs ok & :ok k++ } :one |
+  one () arenaLeft :before more one while ok arenaLeft before = &
+} ::scanCost
+&readSpan checkReader & scanCost &
+&makeReader source eval :rebuilt
+rebuilt source &makeReader source =$ &
+rebuilt () :againReader
+againReader checkReader &
+&makeReader compileTree &readSpan compiled? & scanCost &
+&readSpan checkReader &
+" 14 3 *" eval 42 = & /* compiled reader */ 41 1 + 42 = &
+{ | " Ω" } ::unicodeReader
+&unicodeReader source """ { | " Ω" }""" =$ &

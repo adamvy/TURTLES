@@ -1,0 +1,6 @@
+1 mockMeter 4 :@ 5973 mockMeter 0 :@ -1 &readMock monitorSpeaker ! &
+5974 mockMeter 0 :@ -1 &readMock monitorSpeaker &
+0 &readMock monitorSpeaker & firstState 5 @ 2 = &
+1 3 { n | 1 mockMeter n :@ 15 &readMock monitorSpeaker ! & 0 mockMeter n :@ } for
+0 mockMeter 4 :@ 30 &readMock monitorSpeaker & firstState 5 @ 0 = &
+1 mockMeter 4 :@ 45 &readMock monitorSpeaker ! &

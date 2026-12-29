@@ -1,0 +1,34 @@
+// Match Oriole speaker SPI and GPIO consumers to the live bank providers.
+16 8 vector :ampDT
+{ b d section name p let p 1 @ :c p 2 @ :r p 89 @ :cs p 97 @ :rst 0 :i |
+  d 2 = {
+    | section 8 = section 12 = | {
+      | b c " google,gs101-pinctrl" textAt
+      b r section 8 = { | 277086208 } { | 281280512 } ifelse 4096 regionUSB &
+      ampDT section 8 = :@
+    } if
+    section 11 = {
+      | b p 90 @ numAt 2 = b cs sizeAt 24 = & b cs 4 + wideBE 12884901889 = &
+      b cs 16 + wideBE 1 = & b p 93 @ numAt 64 = & b p 95 @ sizeAt -1 = &
+      { | b cs cellBE ampDT 6 :@ b cs 12 + cellBE ampDT 7 :@ } if
+    } if
+  } if
+  d 3 = {
+    | section 8 = { | name switch$ 'gpp1 3 'gpp16 4 0 end :i } if
+    section 12 = { | name switch$ 'gpp25 2 'gpp23 5 0 end :i } if
+    i b p 61 @ sizeAt 0 = & b p 62 @ numAt 2 = & { | b p 14 @ numAt ampDT i :@ } if
+    section 11 = b c " cirrus,cs35l41" textAt & {
+      | b r numAt :i
+      i 0 >= i 2 < & b p 96 @ numAt 25000000 = & b rst sizeAt 12 = &
+      b rst 4 + cellBE i 4 * 3 + = & b rst 8 + cellBE 0 = & b p 99 @ sizeAt 0 = i = &
+      { | b rst cellBE ampDT i 8 + :@ b p 98 @ numAt ampDT i 10 + :@
+        b p 101 @ numAt 1000 = b p 102 @ numAt 30 = &
+        b p 103 @ numAt 3500 = & b p 104 @ numAt 3 = & ampDT i 14 + :@ } if
+    } if
+  } if
+} ::ampNode
+{ let 0 :m |
+  0 1 { i | m 2 * ampDT i @ + :m } for
+  2 5 { i | m 2 * ampDT i @ 0 > ampDT i @ ampDT i 4 + @ = & + :m } for
+  m 2 * ampDT 10 @ 0 > ampDT 10 @ ampDT 11 @ = & +
+} ::ampMask

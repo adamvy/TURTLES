@@ -1,0 +1,10 @@
+  rx 12 n bytes$ " .box" =$ {
+    | clientReady ! client 0 @ 6 != | boxState 0 @ | { | tx 2 " unavailable" message done<- } if
+    ticks :s
+    client { addr | addr audioPages } openBox {
+      | { addr | addr audioPages } closeBox drop
+    } if
+    ticks s - 1000000 * tickRate / :s
+    tx 0 boxState 0 @ >$ " /" +$ boxState 1 @ >$ +$ " /" +$ boxState 2 @ >$ +$
+    " /" +$ s >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if

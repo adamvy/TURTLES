@@ -1,10 +1,10 @@
 // Convert an in-bounds byte span to a T0 string (embedded zeroes allowed).
 prim_bytes_string:
-    stp x19, x30, [sp, #-16]!
+    keep x19, x30
     bl prim_binary
-    stp x0, x1, [sp, #-16]!
+    stp x0, x1, [x18, #16]
     bl value_pop
-    ldp x2, x1, [sp], #16
+    ldp x2, x1, [x18, #16]
     ldp x3, x4, [x0]
     mov x5, #-1
     cmp x4, x5
@@ -17,8 +17,8 @@ prim_bytes_string:
     ldr x0, [x0, #16]
     add x0, x0, x2
     bl string_new
-    ldp x19, x30, [sp], #16
-    b value_push
+    resume x19, x30
+    b push_string
 
 prim_image_base:
     adr x0, vm_start
@@ -32,9 +32,9 @@ prim_tick_rate:
     b value_push
 // Delay by counter ticks with a finite budget even for a stalled clock.
 prim_wait_ticks:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30
     bl value_pop
-    ldp x29, x30, [sp], #16
+    resume x29, x30
     movz x1, #256, lsl #16
     isb
     mrs x2, cntpct_el0
@@ -61,7 +61,7 @@ prim_boot_el:
     b value_push
 // Matched GS101 driver, PCIe1 PHY power only. No caller-selected address or mask.
 prim_wifi_phy_power:
-    stp x16, x30, [sp, #-16]!
+    keep x16, x30, x13, xzr
     movz x0, #0x0504
     movk x0, #0x8200, lsl #16
     movz x1, #0x3ec4
@@ -75,16 +75,19 @@ prim_wifi_phy_power:
     mov x6, #0
     mov x7, #0
     dsb
+    str x15, [x18, #104]
     .word 0xd4000003 // smc #0
+    ldr x15, [x18, #104]
     dsb
-    ldp x16, x30, [sp], #16
+    resume x16, x30, x13, xzr
     mov w16, w0
+    mov x13, #0
     ret
 
 prim_cache_on:
-    stp x29, x30, [sp, #-16]!
+    keep x29, x30, x13, xzr
     adr x9, vm_start
     sub x9, x9, #3840
     blr x9
-    ldp x29, x30, [sp], #16
+    resume x29, x30, x13, xzr
     b value_push

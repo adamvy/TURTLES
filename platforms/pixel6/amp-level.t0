@@ -1,0 +1,13 @@
+// VMON data may already be low in digital silence. Record that baseline.
+// Keep thermal, over-excursion and abnormal mute stops independent.
+// A new low indication after a valid reading always ends this run.
+{ :done n read |
+  n read sampleExcursion { | 0 firstState 5 :@ 1 done<- } if
+  clockTrace 7 @ 8 != clockTrace 6 @ 16777215 >= | { | 0 done<- } if
+  n 0 < {
+    | clockTrace 6 @ 5974 != { | 0 done<- } if
+    1 firstState 5 :@ 1 done<-
+  } if
+  firstState 5 @ 0 = { | 0 done<- } if
+  firstState 5 @ 1 + firstState 5 :@ 1
+} ::monitorSpeaker

@@ -1,0 +1,24 @@
+// Empty and one-cell stacks supply zero for missing operands.
+clear * 0 = depth 1 = & { | } { | haltVM } ifelse
+clear 7 - -7 = depth 1 = & { | } { | haltVM } ifelse
+clear 1
+{ a b |
+  a b * dup type Integer = swap -42 = &
+  a b / -1 = & a b mod -1 = &
+  a b < & b a > & a a <= & b b >= & a b != &
+  a b bitAnd 0 = & a b bitXor -1 = &
+  9223372036854775807 2 * -2 = &
+} ::scalars
+-7 6 scalars &
+&scalars compileTree
+-7 6 scalars &
+-7 String as 6 Vector as scalars &
+
+{ :done let 0 :sum |
+  8 7 { i | 0 done<- } for
+  -1 1 { i | sum i + :sum } for
+  3 Block as 4 { i | i 3 = { | i type Block != { | 0 done<- } if } if } for
+  3 8 { i | i 5 = { | sum 0 = done<- } if } for 0
+} ::loopChecks
+loopChecks & preludeFor compile drop loopChecks &
+&loopChecks compileTree loopChecks &

@@ -50,8 +50,8 @@ word_parse_bad:
 
 // x0 word -> x0 decimal string. The minimum signed word uses unsigned magnitude.
 word_format:
-    stp x29, x30, [sp, #-64]!
-    add x2, sp, #64
+    keep x29, x30
+    add x2, x18, #64
     mov x3, x2
     mov x4, #0
     cmp x0, #0
@@ -76,5 +76,5 @@ word_format_copy:
     sub x1, x2, x3
     mov x0, x3
     bl string_new
-    ldp x29, x30, [sp], #64
+    resume x29, x30
     ret

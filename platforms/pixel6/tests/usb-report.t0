@@ -9,6 +9,6 @@
 } consoleFlags 0 :@
 { let 64 1 vector :rx 64 1 vector :tx |
   " r4" rx putText rx tx 2 consoleFlags 0 @ ()
-  tx 9 @ 0 = tx 12 tx 8 @ bytes$ " 48" nl +$ prompt +$ =$ &
+  tx 9 @ 0 = tx 12 tx 8 @ bytes$ samples 4 @ >$ nl +$ prompt +$ =$ &
 } ::replyCheck
 replyCheck &

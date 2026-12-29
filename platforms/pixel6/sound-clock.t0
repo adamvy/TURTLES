@@ -1,0 +1,33 @@
+// One 16 s performance. The firmware's PCM read counter is the clock.
+// State holds initial rx, blocks sent, consumed bytes, next scene, last
+// progress in microseconds, skipped scenes. Pump once before source-on.
+{ h pcm s now let h 20 @ :origin |
+  h pcm soundRoom pcm len = pcm len 1600 >= & s elementBytes 8 = & s len 6 = & {
+    | origin s 0 :@ 0 s 1 :@ 0 s 2 :@ 0 s 3 :@ now s 4 :@ 0 s 5 :@ 1
+  } { | 0 } ifelse
+} ::resetConcert
+
+// 1 playing, 2 drained. Stop on invalid counters, underrun, stall or I/O error.
+// present consumes a frame number and returns success after drawing it.
+{ :exit h pcm s now present let h 20 @ s 0 @ - 4294967295 bitAnd :used
+    s 1 @ :sent used 3200 / :scene 2 :lead |
+  fence
+  h 19 @ s 0 @ - 4294967295 bitAnd sent 3200 * != used 4 mod |
+  used s 2 @ < | used sent 3200 * > | now s 4 @ < | { | -1 exit<- } if
+  used 3072000 = { | used s 2 :@ 2 exit<- } if
+  sent 0 > used sent 3200 * = & { | -2 exit<- } if
+  used s 2 @ != { | used s 2 :@ now s 4 :@ } if
+  now s 4 @ - 500000 >= { | -3 exit<- } if
+  pcm len 3200 >= { | 4 :lead } if
+  sent scene lead + 1 - { block |
+    block 960 < {
+      | tide block 75 + 960 mod pcmBlock track ! { | -4 exit<- } if
+      h pcm pcmBlock soundWrite ! { | -4 exit<- } if
+      block 1 + s 1 :@
+    } if
+  } for
+  scene s 3 @ >= {
+    | scene present () ! { | -5 exit<- } if
+    scene s 3 @ - s 5 @ + s 5 :@ scene 1 + s 3 :@
+  } if 1
+} ::pumpConcert

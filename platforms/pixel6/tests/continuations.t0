@@ -1,0 +1,49 @@
+// A named recursive call resolves late. Keep work after the return, then
+// reuse the released controls. Both paths must survive beyond 192 KiB of SP.
+{ n | n 0 > { | n 1 - descend 1 + } { | 0 } ifelse } ::descend
+// Exhaust a scope with deeper calls than its caller, then overwrite all of
+// its storage. Both abort and ordinary return must detach the local records.
+{ let 1024 8 vector :work 0 :before { | 1024 descend 1024 = } :overflow
+    { | 16 descend 16 = } :small |
+  arenaLeft :before work overflow withScratch ! work small withScratch &
+  arenaLeft before = &
+  0 1023 { i | -1 work i :@ } for 32 descend 32 = &
+} () &
+{ let arenaLeft :before 0 :cold 0 :warm |
+  8192 descend 8192 = before arenaLeft - :cold arenaLeft :before
+  8192 descend 8192 = & before arenaLeft - :warm cold warm > &
+} () &
+
+// Keep a shared lexical environment live after its dynamic callers return.
+{ n | n { | n 1 - carry } { | { | n++ } { | n } } ifelse } ::carry
+2048 carry :readN :bumpN
+bumpN () 2048 descend 2048 = & bumpN () readN () 2 = &
+{ n f | n { | n 1 - f dive } { | f () } ifelse 1 + } ::dive
+{ :done | 4096 { | 42 done<- } dive 0 } ::escapeDeep
+escapeDeep 42 = &
+{ fn | fn () } ::invoke
+&invoke compile drop
+{ :exit | { | 1 { | 42 exit<- } && } invoke 0 } ::leaveNative
+leaveNative 42 = & 8 { | 128 descend + } invoke 136 = &
+0 { | 1 } && ! & 1 { | 0 } || &
+{ | nextDefinition } ::late
+{ | 41 } ::nextDefinition
+late 41 = & { | 42 } ::nextDefinition late 42 = &
+
+// Each of these paths used to retain machine return addresses across calls.
+{ n let 0 :answer | { | n 0 > } {
+  | n 1 - nestedWhile 1 + :answer 0 :n
+} while answer } ::nestedWhile
+{ n | n { | 1 { i | n 1 - nestedArray 1 + } []WithFn 0 @ } { | 0 } ifelse } ::nestedArray
+{ n | n { | n 1 - " nestedEval" eval 1 + } { | 0 } ifelse } ::nestedEval
+2048 nestedWhile 2048 = & 1536 nestedArray 1536 = & 1024 nestedEval 1024 = &
+&descend compileTree &descend compiled? & 8192 descend 8192 = &
+&nestedWhile compileTree &nestedArray compileTree &nestedEval compileTree
+2048 nestedWhile 2048 = & 1536 nestedArray 1536 = & 1024 nestedEval 1024 = &
+&dive compileTree 4096 { | 0 } dive 4097 = & escapeDeep 42 = &
+
+// The scoped boundary rejects operations which can leave parser state live.
+{ | 42 } ::answer
+{ | " answer" ?? } ::lookupAnswer
+512 8 vector &lookupAnswer withScratch ! &
+lookupAnswer 42 = & " 14 3 *" eval 42 = &

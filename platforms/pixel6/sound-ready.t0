@@ -1,0 +1,33 @@
+// Check the boot asset and the dedicated nonsecure mailbox. No command writes.
+0 1 vector :audioImage
+0 4 vector :gsaMailbox
+6 8 vector :loadStatus
+{ | imageBytes 27745984 = pageState 2 @ 0 = & eventPage len 1024 = &
+  eventPage elementBytes 4 = & eventPage address pageBase = &
+  pageBase imageBase - 33554432 = & pageBase imageBase imageBytes + > &
+} ::claimedLayout
+{ :stop attached let 0 :base |
+  loadStatus 0 @ aocReply 7 @ |
+  attached { | aocReply 0 @ 6 != queueState 0 @ 5 != | boxState 0 @ 2 != | }
+  { | aocReply 0 @ 7 != queueState 0 @ 7 != | boxState 0 @ 4 != | } ifelse | audioRoutes 127 != | audioProfile 63 != | { | 0 stop<- } if
+  1 loadStatus 0 :@
+  readSoundRevision ! audioOptions 1 @ 1 != | audioOptions 2 @ | audioOptions 3 @ |
+  audioOptions 4 @ | audioOptions 5 @ | audioOptions 6 @ 1 != |
+  audioOptions 8 @ 1 != | audioOptions 9 @ 17 != | { | 1 stop<- } if
+  2 loadStatus 0 :@
+  claimedLayout !
+  audioImage bootAsset ! | { | 2 stop<- } if
+  audioImage address :base
+  base imageBase 12587008 + != base 4096 mod | audioImage soundImage ! |
+  base audioImage len + imageBase imageBytes + != | { | 2 stop<- } if
+  3 loadStatus 0 :@
+  2483027968 2533359616 conflict bootTree bootTree 2097152 + 2483027968 2533359616 overlaps |
+  { | 3 stop<- } if
+  4 loadStatus 0 :@
+  399048704 48 4 gsaMailbox view ! { | 4 stop<- } if
+  gsaMailbox 40 reg32 loadStatus 1 :@
+  gsaMailbox 44 reg32 loadStatus 2 :@
+  gsaMailbox 76 reg32 loadStatus 3 :@
+  5 loadStatus 0 :@ 5
+} ::soundLayout
+{ | 0 soundLayout } ::soundReady

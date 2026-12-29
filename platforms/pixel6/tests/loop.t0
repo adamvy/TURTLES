@@ -51,7 +51,7 @@ cases & &sumRange compileTree &escapeIndex compileTree &applyRange compileTree
 } ::earlyCost
 0 28 earlyCost & 1 29 earlyCost & 256 30 earlyCost & 1024 31 earlyCost &
 &minusRange compileTree 1 8 minusRange -36 = &
-&sumRange callback machineCode &minusRange callback install
-1 8 minusRange 36 = &
+[ beginBody endBody ] &minusRange callback install
+1 8 minusRange 0 = &
 &for machineCode &for install
 27 sumCost &

@@ -1,0 +1,6 @@
+  rx 12 n bytes$ " .power" =$ {
+    | powerTrial :s
+    tx 0 s >$ " /" +$ aocDemandBank 0 @ >$ +$ " /" +$ demandLog 0 @ >$ +$
+    " /" +$ demandLog 1 @ >$ +$ " /" +$ demandLog 2 @ >$ +$ " /" +$ demandLog 3 @ >$ +$
+    " /" +$ demandLog 4 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if

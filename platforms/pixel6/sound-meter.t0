@@ -1,0 +1,10 @@
+// Query the current bound speaker only, after source-on.
+// GET_SINKS_BITMAPS, GET_SINK_PROCESSING_STATE, GET_PARAMETER.
+{ :bad cmd let cmd 4 @ :id |
+  cmd 5 @ { | 0 bad<- } if
+  id 234 = { | cmd len 10 = cmd 8 @ 0 = & cmd 9 @ 0 = & bad<- } if
+  cmd len 18 != { | 0 bad<- } if
+  id 245 = { | 8 17 { i | cmd i @ { | 0 bad<- } if } for 1 bad<- } if
+  id 211 != cmd 8 @ 16 != | cmd 9 @ | cmd 10 @ 1 != | { | 0 bad<- } if
+  11 17 { i | cmd i @ { | 0 bad<- } if } for 1
+} ::levelRequest

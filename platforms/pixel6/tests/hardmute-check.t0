@@ -1,0 +1,13 @@
+8 4 vector :fakeAlarm
+{ right reg |
+  reg switch 24576 { | fakeAlarm 0 @ } 8228 { | fakeAlarm 1 @ }
+  41943916 { | fakeAlarm 2 @ } 41943904 { | fakeAlarm 3 @ } 41943908 { | fakeAlarm 4 @ }
+  41943912 { | fakeAlarm 5 @ } 41943640 { | fakeAlarm 6 @ } 41943644 { | fakeAlarm 7 @ } { | 0 } end ()
+} ::alarmRead
+9848 fakeAlarm 0 :@ 16 fakeAlarm 1 :@
+0 &alarmRead checkMuted 1 = &
+0 7 { n let fakeAlarm n @ :old |
+  1 fakeAlarm n :@
+  0 &alarmRead checkMuted n 2 < { | 68 } { | n 2 = { | 70 } { | 69 } ifelse } ifelse = &
+  old fakeAlarm n :@
+} for

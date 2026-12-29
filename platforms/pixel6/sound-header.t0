@@ -1,0 +1,13 @@
+// Dedicated driver header in the private boot VM gap at vm + 0x5c000.
+// The private page table marks exactly this one page normal NC, ISH and XN.
+0 4 vector :authHeader
+{ :stop raw let imageBase 380928 + :base 0 4 vector :src 0 8 vector :pte |
+  raw soundImage ! raw address imageBase 12587008 + != | authHeader len |
+  imageBytes 27745984 != | tablesReady ! | sharedBoot | { | 0 stop<- } if
+  imageBase 344064 + 744 + 1 8 pte view ! { | 0 stop<- } if
+  pte 0 @ base 27021597764222976 + 1803 + != { | 0 stop<- } if
+  raw address 1024 4 src view base 1024 4 authHeader view & ! { | 0 stop<- } if
+  src 344 @ src 345 @ 2483027968 != | src 346 @ 20971520 != |
+  src 347 @ 1 != | src 348 @ 8388672 != | src 349 @ 3145920 != | { | 0 stop<- } if
+  src authHeader copyWords
+} ::prepareHeader

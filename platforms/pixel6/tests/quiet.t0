@@ -1,0 +1,20 @@
+0 coilSetup ! & 1 ampDT 14 :@ 1 ampDT 15 :@
+0 tdmBank 2053 :@ 0 tdmBank 2054 :@
+0 coilSetup & tdmBank 3586 @ 18 = & 1 coilSetup & tdmBank 3586 @ 22 = &
+tdmBank 3588 @ 18738 = & tdmBank 3589 @ 29952 = &
+1 quietCodec & 1 tdmBank 2054 :@ 1 clockPower 41 = & tdmBank 2053 @ 0 = &
+0 tdmBank 2054 :@ 32768 tdmBank 16420 :@ 1 clockPower 41 = & tdmBank 2053 @ 0 = &
+0 tdmBank 16420 :@ 16777216 tdmBank 16388 :@ 1 clockPower 1 = & tdmBank 2053 @ 1 = &
+8388608 tdmBank 16388 :@ 1 clockOff & tdmBank 2053 @ 0 = &
+0 tdmBank 16388 :@ 1 clockPower 43 = & 1 clockOff ! & tdmBank 2053 @ 0 = &
+1 tdmBank 2053 :@ 1 coreSafe ! &
+2 tdmBank 16422 :@ 1 coreSafe &
+1 tdmBank 2054 :@ 1 coreSafe ! &
+tdmBank 2819 @ 31 bitAnd 3 = & tdmBank 2817 @ 2016 bitAnd 1280 = &
+1 2 selected & 2 2 selected & 1 0 selected ! & 3 2 selected ! &
+0 1 selected ! & 2 16777215 selected ! &
+0 tdmBank 2053 :@ 0 tdmBank 2054 :@ 0 tdmBank 16388 :@
+16777216 tdmBank 16388 :@ powerMuted &
+tdmBank 2054 @ 33 = & tdmBank 2057 @ 16 = &
+tdmBank 6913 @ 992 bitAnd 544 = & tdmBank 6144 @ 16376 bitAnd 9848 = &
+32768 tdmBank 16420 :@ noFault ! & hush &

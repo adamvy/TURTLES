@@ -1,0 +1,10 @@
+5 4 vector :mockMeter
+{ right addr | mockMeter addr 41943900 - 4 / @ } ::readMock
+12 mockMeter 0 :@ -1 &readMock sampleExcursion & 12 clockTrace 5 @ = &
+46 mockMeter 0 :@ 0 &readMock sampleExcursion & 46 clockTrace 6 @ = &
+15 &readMock sampleExcursion & 1 clockTrace 8 @ = &
+1 4 { i |
+  1 mockMeter i :@ 30 &readMock sampleExcursion ! &
+  clockTrace 7 @ [ 0 1 2 4 8 ] i @ = & 0 mockMeter i :@
+} for
+16777215 mockMeter 0 :@ 60 &readMock sampleExcursion ! &

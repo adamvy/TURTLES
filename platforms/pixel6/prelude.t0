@@ -1,3 +1,7 @@
+// Canonical type closures live at stable addresses, including those of
+// the values used to bootstrap this file.
+0 type :Integer  " " type :String  { | } type :Block
+[ ] type :Array  0 1 vector type :Vector
 
 1 1 = :true         // define true
 1 2 = :false        // define false
@@ -11,6 +15,8 @@
 // Standard Forth-like Functions
 { v | v v } ::dup  { _ | } ::drop  { a b | b a } ::swap
 
+{ s pos | s pos nextRune swap drop } ::nextCharPos
+
 // Standard High-Order Functions
 { a f | 0 a len 1 - { i | a i @ f () } for } ::do
 { a f | [ a f do ] } ::map
@@ -22,3 +28,14 @@
 // A helper function for displaying section titles
 { t | " " print$ t print$ } ::section
 &for :preludeFor
+
+{ value | value 100 / } ::%
+{ | 0 } :returnFalse  { | 1 } :returnTrue
+{ test action | test action returnFalse ifelse } ::&&
+{ test action | test returnTrue action ifelse } ::||
+{ :found a value let 0 :i { | i found<- } :hit |
+  { | i a len < } { | a i @ value = hit if i++ } while -1
+} ::indexOf
+{ n f let [ ] :a |
+  { | a len n < } { | a len f () a a len :@ } while a
+} ::[]WithFn

@@ -2,13 +2,13 @@
 512 4 vector :sourceWords 512 4 vector :destWords
 0 511 { i | 4294967295 i - sourceWords i :@ } for
 32 8 vector :timing 198230471 timing 0 :@
-{ :stop from into let from len 1 - :end |
+{ :stop from into let from len 1 - :end { | 0 stop<- } :fail |
   0 end { i | from i @ into i :@ } for fence
-  0 end { i | from i @ into i @ != { | 0 stop<- } if } for fence 1
+  0 end { i | from i @ into i @ != fail if } for fence 1
 } ::loopCopy
-{ :stop from into let from len :n 0 :j |
+{ :stop from into let from len :n 0 :j { | 0 stop<- } :fail |
   { | j n < } { | from j @ into j :@ j++ } while fence
-  0 :j { | j n < } { | into j @ from j @ != { | 0 stop<- } if j++ } while fence 1
+  0 :j { | j n < } { | into j @ from j @ != fail if j++ } while fence 1
 } ::whileCopy
 { from into | from into copyWords } ::checkedCopy
 { fn slot let 0 :before 0 :start 0 :ok |

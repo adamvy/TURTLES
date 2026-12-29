@@ -1,0 +1,18 @@
+// Each case must reach haltVM. Reaching the end is a failure of the test.
+{ old new t | old 0 @ new 0 :@ 1 } ::first
+{ old new t | { | 0 } t .after } ::late
+{ old new t | 65536 8 vector drop 1 } ::overflow
+{ old new t | 0 } ::refuse
+{ old new t | { | { | 1 } t .after } t .after } ::requeue
+{ old new t | 0 t .after drop 1 } ::noAction
+{ old new t | 1 } ::other
+[ 0 0 [ &arrayShell &first ] [ &arrayShell &late ] [ &arrayShell &overflow ] [ &arrayShell &refuse ] [ &arrayShell &requeue ] [ &arrayShell &noAction ] [ &arrayShell &other ] ] :policies
+4096 wordSpace :src src 4096 wordSpace policies copyingArena :heap
+2 rootSet :r
+src { let 2 8 vector :a 0 8 vector :v |
+  a address 2 8 v view 42 a 0 :@
+  a r 0 :@ 2 r 1 :@ [ a a 8 + v 0 [ 1 ] [ 2 ] [ 3 ] [ 4 ] [ 5 ] ] which @ r 2 :@
+  which 4 < { | [ 8 2 2 99 ] which @ } { | which 1 - } ifelse r 3 :@
+} withArena &
+which 2 mod { | &traceRoots compileTree &copyingArena compileTree } if
+r heap .collect &

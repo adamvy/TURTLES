@@ -1,0 +1,13 @@
+8 4 vector :bank
+bank address 2 4 spiPins view & bank address 8 + 2 4 csPin view &
+bank address 16 + 2 4 leftPin view & bank address 24 + 2 4 rightPin view &
+16 csPin 0 :@ 2 csPin 1 :@ 64 leftPin 0 :@ 1 leftPin 1 :@ 16 rightPin 0 :@ 16 rightPin 1 :@
+0 ampProbe 1 = & wire 0 @ 4 = & wire 2 @ 0 = & ampIdle &
+0 wire 0 :@ 1 wire 1 :@ 1 ampProbe 1 = & wire 0 @ 4 = & wire 2 @ 0 = & ampIdle &
+0 wire 0 :@ 2147483648 answers 1 :@ 1 ampProbe 3 = & ampIdle &
+0 wire 0 :@ 0 answers 1 :@ 1 answers 2 :@ 1 ampProbe 4 = & ampIdle &
+0 wire 0 :@ 0 answers 0 :@ 0 answers 2 :@ 0 answers 3 :@ 1 ampProbe 2 = & ampIdle &
+csPin 0 @ 16 = & csPin 1 @ 2 = & leftPin 0 @ 64 = & leftPin 1 @ 1 = &
+rightPin 0 @ 16 = & rightPin 1 @ 16 = &
+1 spiPins 0 :@ 0 ampProbe 0 = & spiPins 0 @ 1 = &
+bank address spiPins ampBank & bank address 4 + spiPins ampBank ! & bank address spiPins ampBank &

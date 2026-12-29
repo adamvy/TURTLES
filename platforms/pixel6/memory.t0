@@ -37,9 +37,10 @@
 } ::pixel
 
 // Equal nonempty fixed word vectors. Reject overlap before the first write.
-{ :stop from into let from len 1 - :end from len 4 * :bytes from address into address - :gap |
+{ :stop from into let from len 1 - :end from len 4 * :bytes from address into address - :gap
+    { | 0 stop<- } :fail |
   from elementBytes 4 != into elementBytes 4 != | from len into len != | bytes 0 <= |
-  gap bytes < gap 0 bytes - > & | { | 0 stop<- } if
+  gap bytes < gap 0 bytes - > & | fail if
   0 end { i | from i @ into i :@ } for fence
-  0 end { i | from i @ into i @ != { | 0 stop<- } if } for fence 1
+  0 end { i | from i @ into i @ != fail if } for fence 1
 } ::copyWords

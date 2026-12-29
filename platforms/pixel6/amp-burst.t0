@@ -1,0 +1,15 @@
+// The HALO packed windows are streams. Clock one header and one dummy
+// halfword, then the entire region under a single chip select.
+{ cs out bits let 0 :v 0 :level |
+  1 bits { i |
+    out 2147483648 / 2 * cs + :level out 2 * 4294967295 bitAnd :out
+    level spiPins 1 :@ fence level 1 + spiPins 1 :@ fence
+    v 2 * spiPins 1 @ 4 / 2 mod + :v level spiPins 1 :@ fence
+  } for v
+} ::shiftSPI
+{ right reg reading let right 8 * :cs |
+  right { | csPin 1 1 2 0 pinField } { | 0 spiPins 1 :@ fence } ifelse
+  cs reg reading 2147483648 * + 32 shiftSPI drop cs 0 16 shiftSPI drop
+} ::burstBegin
+{ right | 8 spiPins 1 :@ fence right { | csPin 1 1 2 1 pinField } if } ::burstEnd
+{ right reading v | right 8 * 1 reading - v * 32 shiftSPI } ::burstWord

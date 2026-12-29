@@ -1,0 +1,35 @@
+// Same payload as an integer, different behavior. Dispatch must use the left type.
+{ message | message 'add =$ { | { a b self | a Integer as b - self as } } if } :pairDelta
+44 pairDelta as :pairTagged
+{ x | { | x } { v | v :x } } ::pairCell
+&pairCell :pairAlias
+{ :done x | { | x done<- } () 0 } ::pairReturn
+{ w n let 1 w vector :v |
+  -1 v 0 :@ v type Vector = v 0 @ type Integer = & v 0 @ n = &
+} ::pairWidth
+{ let pairTagged pairAlias () :put :get
+    1 8 vector :alias pairTagged :n
+    [ pairTagged 7 1 pick " ab" get ] :a 3 pairTagged []WithValue :fill |
+  a alias 0 :@ alias 0 @ 3 @ type String =
+  n++ n type Integer = & n 45 = &
+  Integer type Block = pairAlias type Block = & pairAlias &pairCell = & &
+  44 type Integer = & pairTagged type pairDelta = & pairTagged Integer as 44 = &
+  44 2 + 46 = & pairTagged 2 + type pairDelta = & pairTagged 2 + Integer as 42 = &
+  " ab" " cd" + dup type String = swap " abcd" =$ & &
+  a type Array = & a len 5 = & a 2 @ type pairDelta = & a 1 @ type Integer = &
+  fill 2 @ type pairDelta = & fill 0 @ pairReturn type pairDelta = &
+  0 pairTagged | type pairDelta = & pairTagged 0 | type pairDelta = &
+  1 pairTagged & type pairDelta = & 0 pairDelta as 1 & type pairDelta = &
+  a 3 @ put () get () type String = & a 4 @ () " ab" =$ &
+  pairTagged alias 0 @ 37 :@ a 37 @ type pairDelta = & a 37 @ 2 + 42 = &
+  a 0 @ a 63 :@ a 63 @ type pairDelta = & a 62 @ type Integer = &
+  a 3 @ type String = & a 4 @ type Block = & a 4 @ () type String = &
+  " pairTagged" eval type pairDelta = & " 0" eval type Integer = &
+  1 255 pairWidth & 2 65535 pairWidth & 4 4294967295 pairWidth & 8 -1 pairWidth &
+} ::pairCheck
+{ | 1000 8 vector drop 1 } ::overflowPair
+pairTagged 20 8 vector &overflowPair withScratch ! swap type pairDelta = & &
+{ | 44 { m | m } as drop 1 } ::localDescriptor
+128 wordSpace &localDescriptor withArena ! &
+pairCheck &
+&pairCheck compileTree &pairCheck compiled? & pairCheck &

@@ -1,0 +1,9 @@
+  rx 12 n bytes$ " .header" =$ {
+    | loadStatus 0 @ 5 != loadStatus 1 @ | loadStatus 2 @ | loadStatus 3 @ |
+    aocDemandBank 0 @ 1 != | { | tx 2 " unavailable" message done<- } if
+    ticks :s
+    audioImage prepareHeader loadStatus 4 :@
+    ticks s - 1000000 * tickRate / :s
+    tx 0 loadStatus 4 @ >$ " /" +$ authHeader len >$ +$ " /" +$ s >$ +$
+      " /" +$ arenaLeft >$ +$ message done<-
+  } if

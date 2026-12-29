@@ -1,0 +1,19 @@
+// The test owns both sides of this ring. The consumer advances by one
+// 800-sample period only after checking every packed stereo frame.
+2048 4 vector :testIPC
+0 4 vector :testHeader 0 4 vector :testRing
+2696940044 testIPC 0 :@ 1 testIPC 6 :@ 92 testIPC 7 :@ 140 testIPC 8 :@
+1768191329 testIPC 35 :@ 1819303791 testIPC 36 :@
+1633843553 testIPC 37 :@ 3238755 testIPC 38 :@
+65536 testIPC 43 :@ 1024 testIPC 51 :@ 7168 testIPC 52 :@
+testIPC testHeader testRing soundOpen &
+1 4 vector :failed
+{ :bad n let testHeader 22 @ 4 / :p |
+  testHeader testRing pcmBlock soundWrite ! { | 1 failed 0 :@ bad<- } if
+  testHeader testRing soundRoom 992 != { | 2 failed 0 :@ bad<- } if
+  0 799 { i |
+    testRing p i + testRing len mod @ pcmBlock i @ != { | 3 failed 0 :@ bad<- } if
+  } for
+  testHeader 19 @ testHeader 20 :@ testHeader 21 @ testHeader 22 :@
+} ::consume
+&soundWrite compileTree &consume compileTree

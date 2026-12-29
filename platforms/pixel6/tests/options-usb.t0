@@ -1,0 +1,11 @@
+  rx 12 n bytes$ " .opts" =$ {
+    | clientReady ! { | tx 2 " unavailable" message done<- } if
+    tx 0 audioOptions 0 @ >$ " /" +$ audioOptions 1 @ >$ +$ " /" +$ audioOptions 2 @ >$ +$
+    " /" +$ audioOptions 3 @ >$ +$ " /" +$ audioOptions 4 @ >$ +$ " /" +$ audioOptions 5 @ >$ +$
+    " /" +$ audioOptions 6 @ >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .rev" =$ {
+    | clientReady ! { | tx 2 " unavailable" message done<- } if
+    tx 0 readSoundRevision >$ " /" +$ audioOptions 7 @ >$ +$ " /" +$ audioOptions 8 @ >$ +$
+    " /" +$ audioOptions 9 @ >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if

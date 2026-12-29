@@ -1,0 +1,16 @@
+  rx 12 n bytes$ " .dir" =$ {
+    | clientReady ! client 0 @ 6 != | boxState 0 @ | tablesReady ! |
+      sharedBoot | { | tx 2 " unavailable" message done<- } if
+    ticks :s
+    client { addr | addr audioPages } openBox {
+      | { k | k audioDirectory } readDirectory drop
+      dirState 0 @ 1 <= dirState 0 @ 5 = | { | { addr | addr audioPages } closeBox drop } if
+    } if
+    ticks s - 1000000 * tickRate / :s
+    tx 0 boxState 0 @ >$ " /" +$ dirState 0 @ >$ +$ " /" +$ dirState 2 @ >$ +$
+    " /" +$ dirState 3 @ >$ +$ " /" +$ s >$ +$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .result" =$ {
+    | tx 0 dirState 1 @ >$ " /" +$ dirState 4 @ >$ +$ " /" +$ dirState 5 @ >$ +$
+    " /" +$ dirState 6 @ >$ +$ " /" +$ dirState 7 @ >$ +$ message done<-
+  } if

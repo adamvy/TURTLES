@@ -1,0 +1,5 @@
+0 499999 frameAt 0 = & 1920 6666 frameAt 0 = & 1920 6667 frameAt 1 = &
+3071996 10000 frameAt 959 = & 5760 3334 frameAt 2 = &
+0 959 { i |
+  i 800 * 480 / 1920 * i 800 * 480 mod 1000 * 47 + 48 / frameAt i = &
+} for

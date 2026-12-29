@@ -39,5 +39,5 @@ wideA wideB &copyWords 2 4 group & wideB 8192 @ 123456 = &
 0 4 vector :shortA 0 4 vector :shortB
 wideA address 15008 4 shortA view & wideB address 15008 4 shortB view &
 129 shortA 15007 :@ shortA shortB &copyWords 3 4 group &
-samples 4 @ 48 = & samples 6 @ 48 = & samples 8 @ 48 = &
+samples 4 @ 328 = & samples 6 @ samples 4 @ = & samples 8 @ samples 4 @ = &
 arenaLeft samples 17 :@

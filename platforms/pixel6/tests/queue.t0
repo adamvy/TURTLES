@@ -1,0 +1,7 @@
+288 audioDirectory -1 = & 9 audioDirectory -1 = &
+{ k | k audioDirectory } ipcSession &
+queueState 0 @ 7 = & queueState 1 @ 34 = & queueState 10 @ 0 = &
+0 queuePages 4100 :@ queuePages ipcOnline ! &
+1 queuePages 4100 :@ 1 queuePages 1025 :@ queuePages ipcOnline ! &
+0 queuePages 1025 :@ 25 queuePages 1026 :@ queuePages ipcOnline ! &
+{ k | k audioDirectory } ipcSession ! &

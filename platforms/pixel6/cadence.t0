@@ -1,0 +1,17 @@
+// Interpolate only the presentation clock between PCM updates. Never
+// predict a whole 10 ms audio period. Ring filling still uses actual bytes.
+6 8 vector :timings
+{ bytes delta let 479 :advance |
+  delta 10000 < { | delta 48 * 1000 / :advance } if
+  bytes 4 / advance + 800 / 959 min
+} ::frameAt
+{ used previous now last let used previous - 4 / :step |
+  step 0 > {
+    | timings 0 @ 0 = step timings 0 @ < | { | step timings 0 :@ } if
+    step timings 1 @ > { | step timings 1 :@ } if
+  } if
+  used now last - frameAt
+} ::panelTime
+{ start index let ticks start - 1000000 * tickRate / :cost |
+  cost timings index @ > { | cost timings index :@ } if
+} ::peakTime

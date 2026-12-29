@@ -1,0 +1,6 @@
+  rx 12 n bytes$ " .right" =$ :s
+  s rx 12 n bytes$ " .left" =$ | clientReady & ampBanks & {
+    | 0 3 { i | 0 ampID i :@ } for ticks :t s ampProbe :rc ticks t - 1000000 * tickRate / :t
+    tx 0 rc >$ " /" +$ ampID 0 @ >$ +$ " /" +$ ampID 1 @ >$ +$
+    " /" +$ ampID 2 @ >$ +$ " /" +$ ampID 3 @ >$ +$ " /" +$ t >$ +$ message done<-
+  } if

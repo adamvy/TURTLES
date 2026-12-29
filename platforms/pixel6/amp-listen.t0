@@ -1,0 +1,68 @@
+// Right channel only. Use the stock internal converter setting, speaker
+// limit and gain with two independent mutes. Never clear a fault to play.
+{ | 1 65552 ampRead 2147713472 bitAnd 0 =
+  1 65680 ampRead 2147713472 bitAnd 0 = &
+} ::noFault
+{ | 1 24576 16376 9848 chipField 1 8228 16 16 chipField & } ::hush
+{ :bad |
+  1 quietCodec ! hush ! | { | 0 bad<- } if
+  1 27652 992 544 chipField ! 1 19456 ampRead 127 bitAnd 50 != | { | 0 bad<- } if
+  1 14344 ampRead 127 bitAnd 22 != 1 11276 ampRead 31 bitAnd 3 != | { | 0 bad<- } if
+  1 8216 49 33 chipField ! noFault ! | { | 0 bad<- } if
+  1 1 powerPatch
+  1 8212 1 1 chipField ! { | 0 bad<- } if
+  1 16777216 powerEvent noFault &
+} ::powerMuted
+{ status resistance |
+  status 1 = status 2 = | resistance 0 > & resistance 16777215 < &
+} ::selected
+{ |
+  noFault 1 65688 ampRead 18 bitAnd 2 = &
+  1 41943632 ampRead 1 = & 1 41943640 ampRead 0 = & 1 41943644 ampRead 0 = &
+  1 41944988 ampRead 48000 = & 1 41943676 ampRead 1 41943672 ampRead selected &
+} ::liveProtection
+{ :fail n let 0 :v |
+  n sceneReady ! { | hush drop 0 fail<- } if
+  // Two seconds, -36 dB. Confirm the selected calibration, clock and
+  // running algorithm before opening. Recheck once per rendered frame.
+  n 20 >= n 140 < & {
+    | liveProtection ! { | hush drop 0 fail<- } if
+    firstState 2 @ ! {
+      | 1 41943676 ampRead firstState 1 :@
+      1 8228 16 0 chipField 1 24576 16376 14080 chipField & ! { | hush drop 0 fail<- } if
+      n firstState 2 :@
+    } if
+  } if
+  n 140 >= firstState 2 @ 0 > & firstState 3 @ 0 = & {
+    | hush ! { | 0 fail<- } if n firstState 3 :@
+  } if
+  1 41943932 ampRead :v
+  v 0 > v 16777215 < & {
+    | n 20 >= n 140 < & { | 4 } { | 5 } ifelse :v
+    firstState v @ 1 + firstState v :@
+  } if 1
+} ::listenFrame
+{ :stop h pcm toggle poll let 0 :rc 0 :on |
+  ampBanks ! arenaLeft 850000 < | { | 0 stop<- } if
+  ampIdle ! imageBytes 27787676 != | { | 0 stop<- } if
+  imageBase 27745984 + 41692 1 protection view ! { | 0 stop<- } if
+  ampSelects {
+    | 1 prepareSpeaker :rc
+    rc 1 = { | 1 startHalo :rc } if
+    rc 1 = {
+      | 0 5 { i | 0 firstState i :@ } for
+      1 2 haloMessage ! { | 33 :rc } if
+      1 beforeSignal stateCheck
+      beforeSignal 0 @ beforeSignal 1 @ | beforeSignal 6 @ 48000 != | { | 57 :rc } if
+      rc 1 = {
+        | powerMuted {
+          | h pcm toggle poll playScore :on hush drop 1 afterSignal stateCheck
+        } { | 58 :rc } ifelse
+      } if
+      1 1 haloMessage ! { | 37 :rc } if
+      1 stopHalo
+      1 8216 1 0 chipField 1 clockOff & ! { | 59 :rc } if
+    } if
+  } if
+  ampRelease ! { | 40 :rc } if rc firstState 0 :@ on
+} ::listenScore

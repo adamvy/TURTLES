@@ -26,3 +26,8 @@ widths &
 0 1 vector :empty
 7 empty 0 :@
 empty len 0 = & empty 0 @ 0 = &
+// One cursor pays for a 24-byte descriptor, 16 aligned bytes and a closure.
+{ let arenaLeft :before 3 4 vector :v { | v } :get |
+  before arenaLeft - 56 = get () v = &
+} ::oneArena
+oneArena & &oneArena compile drop &oneArena compiled? & oneArena &

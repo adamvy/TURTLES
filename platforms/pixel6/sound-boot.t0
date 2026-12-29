@@ -1,0 +1,27 @@
+// Oriole release 12567016-polygon only. The private packer compares the
+// complete image with A5 and checks all UUIDs. GSA must still authenticate it.
+{ :bad raw let 0 4 vector :w |
+  raw elementBytes 1 != raw len 15158976 != | { | 0 bad<- } if
+  raw address 1064 4 w view ! { | 0 bad<- } if
+  w 256 @ 4411201 = w 257 @ 1 = & w 259 @ 15154880 = &
+  w 1024 @ 2864434397 = & w 1025 @ 1 = & w 1027 @ 20971520 = &
+  w 1030 @ 4096 = & w 1031 @ 28672 = &
+  w 1032 @ 32768 = & w 1033 @ 8240 = &
+} ::soundImage
+// aoc_pass_fw_information. Values are provided in driver order. Keep this
+// buffer separate from the live control block until authentication succeeds.
+[ 4097 4098 4099 4101 4102 4103 4104 4108 4109 4110 4111
+  4105 4106 4107 4112 4113 4114 4115 4116 4117 4118 4119 ] :soundKeys
+{ :bad values out |
+  values len 22 != out elementBytes 4 != | out len 69 != | { | 0 bad<- } if
+  values 0 @ 131842 != values 1 @ 65536 != | values 2 @ |
+  values 3 @ 2483027968 != | values 4 @ 50331648 != |
+  values 5 @ 2596274176 != | values 6 @ 4194304 != |
+  values 7 @ 2596257792 != | values 8 @ 16384 != |
+  values 9 @ 2596192256 != | values 10 @ 65536 != | { | 0 bad<- } if
+  0 21 { i | values i @ 0 < values i @ 4294967295 > | { | 0 bad<- } if } for
+  168614522 out 0 :@ 22 out 1 :@ 276 out 2 :@
+  0 21 { i let i 3 * 3 + :p |
+    soundKeys i @ out p :@ 4 out p 1 + :@ values i @ out p 2 + :@
+  } for 1
+} ::soundParams

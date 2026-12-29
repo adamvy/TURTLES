@@ -1,0 +1,55 @@
+// The four-pin gpp25 bank is SPI13 only. GPIO SPI mode 0, active low selects.
+// Only change the assigned bit/field on each shared bank.
+{ b i unit width v let b i @ :old |
+  old old unit / width mod unit * - v unit * + b i :@ fence
+} ::pinField
+{ | spiPins 0 @ 65536 mod 0 = spiPins 1 @ 16 mod 0 = &
+  leftPin 4096 8 pinLevel 0 = & rightPin 268435456 128 pinLevel 0 = &
+  csPin 1 1 pinLevel 0 = &
+} ::ampIdle
+{ |
+  leftPin 0 4096 16 1 pinField rightPin 0 268435456 16 1 pinField
+  csPin 1 1 2 1 pinField csPin 0 1 16 1 pinField
+  8 spiPins 1 :@ fence spiPins 0 1 65536 4113 pinField
+  2100 settle spiPins 0 @ 65536 mod 4113 = & spiPins 1 @ 11 bitAnd 8 = &
+  leftPin 4096 8 pinLevel 2 = & rightPin 268435456 128 pinLevel 2 = &
+  csPin 1 1 pinLevel 3 = &
+} ::ampSelects
+{ |
+  leftPin 1 8 2 0 pinField rightPin 1 128 2 0 pinField
+  2100 settle drop spiPins 0 1 65536 0 pinField 0 spiPins 1 :@ fence
+  csPin 0 1 16 0 pinField csPin 1 1 2 0 pinField
+  leftPin 0 4096 16 0 pinField rightPin 0 268435456 16 0 pinField
+  100 settle ampIdle &
+} ::ampRelease
+{ right addr data let data 0 < 2147483648 * addr + :out 0 :v 0 :level right 8 * :cs |
+  right { | csPin 1 1 2 0 pinField } { | 0 spiPins 1 :@ fence } ifelse
+  0 79 { i |
+    i 48 = data 0 >= & { | data :out } if
+    out 2147483648 / 2 * cs + :level out 2 * 4294967295 bitAnd :out
+    level spiPins 1 :@ fence level 1 + spiPins 1 :@ fence
+    i 48 >= { | v 2 * spiPins 1 @ 4 / 2 mod + :v } if
+    level spiPins 1 :@ fence
+  } for
+  8 spiPins 1 :@ fence right { | csPin 1 1 2 1 pinField } if v
+} ::ampTransfer
+{ right addr | right addr -1 ampTransfer } ::ampRead
+{ right addr data | right addr data ampTransfer drop } ::ampWrite
+4 4 vector :ampID
+{ :stop right let 0 :v 0 :tries |
+  right { | rightPin 1 128 2 1 pinField } { | leftPin 1 8 2 1 pinField } ifelse
+  2100 settle ! { | 0 stop<- } if
+  { | tries 5 < v 2 bitAnd 0 = & } {
+    | 1050 settle ! { | 0 stop<- } if
+    right 65564 ampRead :v v ampID 0 :@ tries++
+  } while
+  v 2 bitAnd 0 = v 4294967295 = | { | 2 stop<- } if
+  right 65560 ampRead :v v ampID 1 :@ v 2147483648 >= { | 3 stop<- } if
+  right 0 ampRead ampID 2 :@ right 4 ampRead ampID 3 :@
+  ampID 2 @ 219712 ampID 3 @ 2 mod 256 * + = { | 1 } { | 4 } ifelse
+} ::ampIdentify
+{ :stop right let 0 :rc |
+  ampIdle ! { | 0 stop<- } if
+  ampSelects { | right ampIdentify :rc } if
+  ampRelease { | rc } { | 5 } ifelse
+} ::ampProbe

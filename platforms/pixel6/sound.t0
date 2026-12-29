@@ -1,0 +1,68 @@
+// GS101 AoC playback. Caller supplies a validated audio_playback1 service
+// and its mapped DOWN ring only. 48 kHz, stereo S16LE, one word per frame.
+// google-modules/aoc_ipc/aoc_ipc_core_internal.h, regions[AOC_DOWN=1].
+{ :bad svc pcm let svc 17 @ :bytes svc 21 @ :wp
+    svc 19 @ svc 20 @ - 4294967295 bitAnd :used |
+  svc elementBytes 4 != svc len 23 < | pcm elementBytes 4 != |
+  svc 8 @ 458752 bitAnd 65536 != | svc 8 @ 16777216 bitAnd |
+  bytes 0 <= | bytes pcm len 4 * != | used bytes > |
+  wp bytes >= | wp 4 mod | used 4 mod | { | -1 bad<- } if
+  bytes used - 4 /
+} ::soundRoom
+{ :bad svc pcm frames let frames len :n svc 21 @ 4 / :pos
+    svc pcm soundRoom :room pcm len pos - :first |
+  room 0 < frames elementBytes 4 != | n 0 <= | n room > |
+  frames address pcm address pcm len 4 * + <
+  pcm address frames address n 4 * + < & | { | 0 bad<- } if
+  n first < { | n :first } if
+  0 first 1 - { i | frames i @ pcm pos i + :@ } for
+  first n 1 - { i | frames i @ pcm i first - :@ } for
+  fence
+  svc 19 @ n 4 * + svc 19 :@
+  pos n + pcm len mod 4 * svc 21 :@
+  fence 1
+} ::soundWrite
+// CMD_AUDIO_OUTPUT_SOURCE, aoc-interface-gs101.h. Sequence is per channel.
+{ cmd seq src on |
+  cmd elementBytes 1 = cmd len 10 = & src 0 >= & src 256 < &
+  on 0 = on 1 = | & {
+    | 0 cmd 0 :@ seq cmd 1 :@ 10 cmd 2 :@ 0 cmd 3 :@
+    201 cmd 4 :@ 0 cmd 5 :@ 0 cmd 6 :@ 0 cmd 7 :@
+    src cmd 8 :@ on cmd 9 :@ 1
+  } { | 0 } ifelse
+} ::soundSource
+
+// PCM1 is a copy stream. PCM0 uses the different mmap path. Use only
+// a ready, already mapped IPC span. All offsets are relative to that span.
+{ :fail ipc header data let ipc len 4 * :size ipc 6 @ :count ipc 7 @ :stride
+    ipc 8 @ :first 0 :at 0 :found 0 :offset 0 :bytes |
+  ipc elementBytes 4 != ipc 0 @ 2696940044 != | count 0 <= | stride 92 < |
+  stride 4 mod | first 140 < | first 4 mod | first size > |
+  header data = | header len | data len | { | 0 fail<- } if
+  count size first - stride / > { | 0 fail<- } if
+  0 count 1 - { i |
+    first i stride * + 4 / :at
+    ipc at @ 1768191329 = ipc at 1 + @ 1819303791 = &
+    ipc at 2 + @ 1633843553 = & ipc at 3 + @ 3238755 = & {
+      | found { | 0 fail<- } if at :found
+    } if
+  } for
+  found ! { | 0 fail<- } if
+  ipc found 16 + @ :offset ipc found 17 + @ :bytes
+  offset first count stride * + < offset 4 mod | bytes 4 mod | bytes 0 <= |
+  size offset bytes fits ! | { | 0 fail<- } if
+  ipc address found 4 * + 23 4 header view ! { | 0 fail<- } if
+  ipc address offset + bytes 4 / 4 data view ! { | 0 fail<- } if
+  header data soundRoom 0 >=
+} ::soundOpen
+
+// CMD_AUDIO_OUTPUT_EP_SETUP for GS101. Packed 28 bytes, no external buffer.
+{ cmd seq channel |
+  cmd elementBytes 1 = cmd len 28 = & channel 0 >= & channel 256 < & {
+    | 0 27 { i | 0 cmd i :@ } for
+    seq cmd 1 :@ 28 cmd 2 :@ 206 cmd 4 :@
+    128 cmd 12 :@ 187 cmd 13 :@
+    2 cmd 20 :@ 1 cmd 21 :@ 5 cmd 22 :@ 1 cmd 23 :@
+    channel cmd 25 :@ 1 cmd 26 :@ 1
+  } { | 0 } ifelse
+} ::soundSetup

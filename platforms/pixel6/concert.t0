@@ -1,0 +1,6 @@
+// Score and animation share one 48 kHz timeline. The original scene starts
+// 75 frames into daybreak. Offset the music by exactly the same amount.
+{ n | tide n 75 + 960 mod pcmBlock track drop n afterglow } ::concert
+preludeFor compile drop
+&track compileTree
+&pearl compileTree &orbit compileTree

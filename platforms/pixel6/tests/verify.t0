@@ -1,0 +1,4 @@
+2483027967 2483027968 intersectsAudio ! & 2483027967 2483027969 intersectsAudio &
+2533359616 2533359620 intersectsAudio ! & 2533359615 2533359616 intersectsAudio &
+audioReserve 0 @ 0 = & { k | -1 } 87 verifySigned 3 = & authLog 0 @ 0 = &
+&copyWords compileTree &copyWords compiled? & arenaLeft 450000 >= &

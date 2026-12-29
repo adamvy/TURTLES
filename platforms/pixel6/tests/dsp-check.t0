@@ -1,0 +1,7 @@
+1 dspMock 3 :@ 0 startHalo 30 = & dspMock 0 @ 0 = &
+0 dspMock 3 :@ 0 startHalo 1 = & 0 stopHalo dspMock 2 @ 0 = & dspMock 5 @ 1 = &
+0 dspMock 0 :@ 1 dspMock 4 :@ 1 startHalo 32 = & 1 stopHalo
+0 checkProtection 36 = & 1 dspMock 7 :@ 0 checkProtection 36 = &
+1 dspMock 8 :@ 0 checkProtection 1 = & 0 1 haloMessage &
+2 dspMock 8 :@ 1 checkProtection 1 = & 1 1 haloMessage &
+0 dspMock 7 :@ 1 checkProtection 36 = & 0 3 haloMessage ! &

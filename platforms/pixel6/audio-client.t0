@@ -1,0 +1,17 @@
+// Trusty client ABI discovery, once per boot. No page sharing.
+6 8 vector :client
+{ :stop info query let 0 :v |
+  info 0 @ { | info 0 @ stop<- } if
+  1 info 0 :@ 0 query () :v v info 1 :@
+  v 1 < v 4096 > | { | 1 stop<- } if
+  2 info 0 :@ 1 query () :v v info 2 :@
+  v 5 != { | 2 stop<- } if
+  3 info 0 :@ 2 query () :v v info 3 :@
+  v 65536 / 1 != { | 3 stop<- } if
+  4 info 0 :@ 3 query () :v v info 4 :@
+  v 2214592609 != { | 4 stop<- } if
+  5 info 0 :@ 4 query () :v v 4294967295 bitAnd info 4 :@
+  info 4 @ 2214592609 != { | 5 stop<- } if
+  v 4294967296 / :v v 0 < v 32768 >= | { | 5 stop<- } if
+  v info 5 :@ 6 info 0 :@ 6
+} ::discoverAudio

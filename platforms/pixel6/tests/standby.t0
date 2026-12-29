@@ -1,0 +1,41 @@
+// Sample logger before resume, at ACK and after three 10 ms intervals.
+// Optional all-zero source. No converter, power output, unmute or logger write.
+{ n |
+  1 41943900 ampRead performance n :@
+  1 41943916 ampRead firstState n :@
+  1 quietCodec 1 8212 ampRead 1 bitAnd 0 = &
+  1 41943904 ampRead 1 41943908 ampRead | 1 41943912 ampRead | 0 = &
+} ::standbySample
+{ :stop h pcm toggle poll silent let 0 :rc 0 :started h 20 @ :base |
+  ampBanks ! arenaLeft 850000 < | { | 0 stop<- } if
+  ampIdle ! imageBytes 27787676 != | { | 0 stop<- } if
+  imageBase 27745984 + 41692 1 protection view ! { | 0 stop<- } if
+  ampSelects {
+    | 1 prepareSpeaker :rc
+    rc 1 = { | 1 8228 16 16 chipField ! { | 60 :rc } if } if
+    rc 1 = { | 1 startHalo :rc } if
+    rc 1 = {
+      | 1 beforeSignal stateCheck 0 standbySample ! { | 61 :rc } if
+      rc 1 = { | 1 2 haloMessage ! { | 33 :rc } if } if
+      1 4 { i |
+        rc 1 = {
+          | i 1 > { | 10000 settle ! { | 62 :rc } if } if
+          i standbySample ! { | 63 :rc } if
+          silent {
+            | firstState i @ { | 65 :rc } if
+            i 1 = rc 1 = & firstState 0 @ ! & {
+              | h pcm 4096 4 vector soundWrite { | 1 toggle () :started } if
+              started ! { | 66 :rc } if
+            } if
+            fence h 20 @ base - 4294967295 bitAnd clockTrace i 4 + :@
+          } if
+        } if
+      } for
+      started { | 0 toggle () ! { | 67 :rc } if } if
+      1 afterSignal stateCheck
+      1 1 haloMessage ! { | 37 :rc } if 1 stopHalo
+      1 quietCodec ! { | 64 :rc } if
+    } if
+  } if
+  ampRelease ! { | 40 :rc } if rc firstState 5 :@ 1
+} ::standby

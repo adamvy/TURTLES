@@ -1,0 +1,15 @@
+// CPU-only. A disjoint synthetic destination, never put this fixture in a boot image for hardware.
+0 1 vector :blob 0 4 vector :dst
+handoff & blob bootAsset & blob soundImage &
+2415923200 3788720 4 dst view &
+&copyWords compileTree
+blob 4 4 vector { | 1 } stageSound ! &
+blob dst { | 0 } stageSound ! & dst 0 @ 0 = &
+1 4 vector :visits
+blob dst { | visits 0 @ 1 + visits 0 :@ 1 } stageSound & visits 0 @ 30 = &
+[ 1 1 0 0 0 0 1 159666176 1 17 ] :liveOptions
+69 4 vector :data
+liveOptions 0 data boardParams ! &
+liveOptions 123 data boardParams &
+data 50 @ 123 = & data 53 @ 17 = & data 56 @ 1 = & data 65 @ 159666176 = &
+1 liveOptions 5 :@ liveOptions 123 data boardParams ! &

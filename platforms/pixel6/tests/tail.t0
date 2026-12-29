@@ -1,0 +1,47 @@
+// A late-bound &bounce and a direct call alternate. In either execution
+// mode only the terminal frame remains, even with a directory and 1 KiB.
+{ n | n 1 - n &bounce if } ::countDown
+{ | countDown } ::bounce
+{ | 100000 countDown -1 = } ::manyTails
+{ | 256 8 vector 0 @ 1 + } ::tooBigTail
+{ | tooBigTail } ::reachLimit
+{ :exit | 1 { | 42 exit<- } if } ::tailCatch
+{ :inner | 42 <- 0 } ::emptyExit
+{ | emptyExit } ::emptyCatch
+{ | emptyCatch 1 + } ::afterCatch
+{ n | { | n++ } { | n } &swap () } ::retainPair
+{ | hopTarget } ::hop
+{ | 41 } ::hopTarget
+{ | " 19 emit" eval } ::appendTail
+{ | 23 i[ ] appendTail } ::openTail
+{ let 128 wordSpace :s 128 8 vector :w 0 :incTail 0 :getTail |
+  s &manyTails withArena s spaceUsed 16 < &
+  w &reachLimit withScratch ! & w &manyTails withScratch &
+  0 127 { i | -1 w i :@ } for w &manyTails withScratch &
+  tailCatch 42 = & afterCatch 43 = &
+  40 retainPair :incTail :getTail incTail () incTail () getTail () 42 = &
+} ::tailChecks
+tailChecks & hop 41 = & openTail 19 = swap 23 = & &
+&countDown compileTree &bounce compileTree &manyTails compileTree
+&tailCatch compileTree &afterCatch compileTree &retainPair compileTree
+{ | 23 i[ ] appendTail } ::openNative
+&hop compileTree &openNative compileTree &tailChecks compileTree
+{ | 42 } ::hopTarget
+&manyTails compiled? & &countDown compiled? & &bounce compiled? &
+tailChecks & hop 42 = & openNative 19 = swap 23 = & & &openNative compiled? ! &
+// viaHandler is public. A custom emitter can have work after its last op.
+{ | 7 } ::recipeTarget
+&recipeTarget { fn | [ beginBody fn ops 0 viaHandler 16 42 load32 endBody ] } onWord
+&recipeTarget compile drop recipeTarget 42 = &
+
+// Reuse ordinary branch functions. No captures are needed across steps.
+{ ignored | 42 } ::atZero
+{ n | n 1 - n &again &atZero ifelse } ::countToZero
+{ | countToZero } ::again
+{ x | x 1 + } ::bump
+{ let 128 wordSpace :s { | 100000 countToZero bump 43 = } :step |
+  s step withArena s spaceUsed ! & s spaceFree 1024 = &
+} ::released
+released &
+&countToZero compileTree &again compileTree &atZero compileTree &bump compileTree
+&released compileTree released &

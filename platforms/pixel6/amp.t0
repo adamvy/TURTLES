@@ -1,0 +1,13 @@
+{ | audioRoutes 127 = ampMask 127 = & } ::ampsWired
+0 4 vector :spiPins
+0 4 vector :csPin
+0 4 vector :leftPin
+0 4 vector :rightPin
+{ base bank | bank len { | bank len 2 = bank elementBytes 4 = & bank address base = & } { | base 2 4 bank view } ifelse } ::ampBank
+{ |
+  ampsWired {
+    | 281280672 spiPins ampBank 277086240 csPin ampBank &
+    277086720 leftPin ampBank & 281280608 rightPin ampBank &
+  } { | 0 } ifelse
+} ::ampBanks
+{ b div bit | b 0 reg32 div / 16 mod 2 * b 4 reg32 bit / 2 mod + } ::pinLevel

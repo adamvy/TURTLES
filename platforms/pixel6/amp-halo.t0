@@ -1,0 +1,50 @@
+// HALO preload only, core stopped. Each entry holds register, asset offset,
+// word count. Packed and unpacked Y are distinct views of the same RAM.
+[ 40 33 58 59 ] :monitors
+0 1 vector :protection
+4 4 vector :preload
+{ :fail right data j guard let j 3 * :k haloRegions k @ :reg haloRegions k 1 + @ :off
+    haloRegions k 2 + @ :count 1 :ok |
+  j 0 < j 9 > | count 0 <= | off count 4 * + data len > | { | 0 fail<- } if
+  0 1 { reading |
+    ok {
+      | right reg reading burstBegin
+      0 count 0 { i let data off i 4 * + cellBE :v 0 :back |
+        i 64 mod 0 = ok & { | guard () :ok ok ! { | 1 preload 2 :@ } if } if
+        ok {
+          | right reading v burstWord :back
+          reading {
+            | v back = :ok ok { | preload 1 @ 1 + preload 1 :@ } {
+              | back 0 = back 4294967295 = 2 * + 2 + preload 2 :@
+            } ifelse
+          } if
+        } if
+      } runFrames right burstEnd
+    } if
+  } for ok
+} ::haloRegion
+{ :fail right data guard |
+  data elementBytes 1 != data len 41692 != | haloRegions len 30 != |
+  right 45879296 ampRead 0 != | { | 11 fail<- } if
+  0 15 { i | right 45613184 i 8 mod 8 * + i 8 / 512 * + 1 ampWrite } for
+  0 3 { i | right 19536 i 4 * + monitors i @ ampWrite } for
+  0 5 { i | right data i guard haloRegion ! { | i 20 + fail<- } if } for
+  // Confirm the unpacked firmware directory before applying per-channel data.
+  right 41943076 ampRead 2 = right 41943080 ampRead 205 = &
+  right 41943084 ampRead 1913088 = & right 41943096 ampRead 14 = &
+  right 41943128 ampRead 12508845 = & ! { | 26 fail<- } if
+  6 7 { i | right data i right 2 * + guard haloRegion ! { | i 21 + fail<- } if } for
+  right 45879296 ampRead 0 = { | 1 } { | 29 } ifelse
+} ::preloadDSP
+{ :stop right let 0 :rc consoleFlags 1 @ :guard |
+  ampIdle ! guard ! | arenaLeft 700000 < | { | 0 stop<- } if
+  protection len ! { | protection bootAsset ! { | 0 stop<- } if } if
+  protection len 41692 != { | 0 stop<- } if
+  0 preload 1 :@ 0 preload 2 :@
+  ampSelects {
+    | right ampIdentify :rc rc 1 = { | right ampTrim :rc } if
+    rc 1 = { | right protection guard preloadDSP :rc } if
+    rc 1 = { | right startHalo :rc rc 1 = { | right 2 haloMessage { | right checkProtection } { | 33 } ifelse :rc right 1 haloMessage ! { | 37 :rc } if } if rc 30 != { | right stopHalo } if } if
+  } if
+  ampRelease { | rc } { | 5 } ifelse
+} ::haloProbe

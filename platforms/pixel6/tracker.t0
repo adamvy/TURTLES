@@ -1,0 +1,33 @@
+// 120 BPM. Each row is one eighth, exactly fifteen 800-frame blocks.
+// Pitch in tenths of a Hz, zero for a rest. All samples are signed until packing.
+512 0 []WithValue :osc
+{ let 0 :y 1000000 :x |
+  0 511 { i |
+    y 1024 * 1000000 / osc i :@
+    x 999925 * y 12272 * - 1000000 /
+    y 999925 * x 12272 * + 1000000 / :y :x
+  } for
+} ()
+800 4 vector :pcmBlock
+// The temporary mix and all oscillator phases are reconstructed from the
+// sample position, so seeking to a scene needs no catch-up or hidden state.
+{ row block out let block 800 * :start row 0 @ :low row 1 @ :mid
+    row 2 @ :high row 3 @ :beat 0 :t 0 :a 0 :b 0 :k 0 :m |
+  0 799 { i |
+    start i + :t
+    t 12000 t - * 35156 / :a
+    12000 t - 12000 t - * 140625 / :b
+    osc t low * 512 * 480000 / 511 bitAnd @ 3 * :m
+    osc t mid * 512 * 480000 / 511 bitAnd @ 2 * m + :m
+    osc t high * 512 * 480000 / 511 bitAnd @ 3 *
+    osc t high * 1024 * 480000 / 511 bitAnd @ + b * 1024 / m + :m
+    osc t 27000 t - * 24000 / 511 bitAnd @ beat 1 bitAnd * 5 * :k
+    t 7919 * t * 65536 / t 8731 * bitXor 2047 bitAnd 1024 - beat 2 bitAnd * k + b * 1024 / :k
+    m b k * 256 / + a * 1024 / 65535 bitAnd 65537 * out i :@
+  } for
+} ::renderRow
+{ score frame out let frame 15 / :step |
+  frame 0 >= step score len < & out elementBytes 4 = & out len 800 = & {
+    | score step @ frame 15 mod out renderRow 1
+  } { | 0 } ifelse
+} ::track

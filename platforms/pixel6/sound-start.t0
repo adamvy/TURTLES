@@ -1,0 +1,28 @@
+// Google gsa_aoc.h and aoc.c. Loaded state is required. Only the IPC tail
+// after the signed extent and before the capture, playback and sensor heaps.
+12 8 vector :startLog
+{ :stop ipc nap visit let 0 4 vector :playback 0 4 vector :pcm 0 4 vector :ctl
+    0 1 vector :up 0 1 vector :down |
+  0 500 { i |
+    fence ipc 0 @ 2696940044 = {
+      | fence 1 startLog 2 :@ ipc 6 @ startLog 3 :@ ipc 7 @ startLog 4 :@
+      ipc playback pcm ctl up down bindPlayback ! { | 0 stop<- } if
+      2 startLog 2 :@ pcm len startLog 5 :@ ctl 8 @ startLog 6 :@
+      ctl 10 @ startLog 7 :@ ctl 17 @ startLog 8 :@
+      playback pcm ctl up down nap visit () stop<-
+    } if
+    i 500 < { | nap () ! { | 0 stop<- } if } if
+  } for 0
+} ::waitPlayback
+{ :stop call ep ipc nap visit let 0 :rc ticks :t |
+  call 4 ep 1 checkManager :rc rc startLog 0 :@
+  rc 2 != { | 5 stop<- } if
+  ipc nap visit waitPlayback drop
+  ticks t - 1000000 * tickRate / startLog 1 :@
+  call 5 ep 4 checkManager :rc rc startLog 9 :@
+  rc 1 != { | 6 stop<- } if
+  call 6 ep -1 checkManager :rc rc startLog 10 :@
+  rc { | 7 stop<- } if
+  call 7 ep 0 checkManager :rc rc startLog 11 :@
+  rc 0 = { | 9 authLog 0 :@ } if 8
+} ::runAudio

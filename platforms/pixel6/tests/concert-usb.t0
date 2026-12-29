@@ -1,0 +1,23 @@
+// USB transport of timing and known-scene samples only. Frame data stays local.
+0 4 vector :art
+imageBase 1183744 + 64800 4 art view &
+6 8 vector :stage 513918144 stage 0 :@
+{ n let arenaLeft :start |
+  n concert
+  stage 1 @ pcmBlock n 157 * 800 mod @ + 4294967295 bitAnd stage 1 :@
+  stage 2 @ art n 3791 * 64800 mod @ + 4294967295 bitAnd stage 2 :@
+  start arenaLeft - stage 3 @ > { | start arenaLeft - stage 3 :@ } if
+} ::perform
+{ :done rx tx n let 0 :t |
+  n 0 = { | tx 0 " bye" message 1 consoleFlags 2 :@ done<- } if
+  rx 12 n bytes$ " .info" =$ {
+    | tx 0 audioProfile >$ " /" +$ arenaLeft >$ +$ message done<-
+  } if
+  rx 12 n bytes$ " .play" =$ ! stage 4 @ 960 >= | arenaLeft 550000 < | {
+    | tx 2 " stop" message done<-
+  } if
+  ticks :t stage 4 @ 60 0 &perform runFrames
+  ticks t - 1000000 * tickRate / :t
+  stage 4 @ 60 + stage 4 :@
+  tx 0 t >$ " /" +$ stage 1 @ >$ +$ " /" +$ stage 2 @ >$ +$ " /" +$ stage 3 @ >$ +$ message
+} consoleFlags 0 :@

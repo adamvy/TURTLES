@@ -1,0 +1,11 @@
+-1 audioQuery -1 = & 5 audioQuery -1 = &
+client { k | k audioQuery } discoverAudio 6 = &
+client 5 @ 7 = & client 3 @ 65537 = &
+client { k | k audioQuery } discoverAudio 6 = &
+{ let 0 :calls 6 8 vector :s |
+  s { k | calls++ k switch 0 41 1 5 2 65536 4294967295 end } discoverAudio 4 =
+  s { k | calls++ k } discoverAudio 4 = & calls 4 = &
+  6 8 vector { k | k switch 0 20 1 4 0 end } discoverAudio 2 = &
+  6 8 vector { k | 0 } discoverAudio 1 = &
+} ::clientFailure
+clientFailure & &clientFailure compileTree clientFailure &

@@ -1,0 +1,16 @@
+{ let 64 4 vector :b |
+  1 b 0 :@ 1 b 1 :@ 20 b 4 :@ 3 b 5 :@ 13 b 6 :@ 512 b 11 :@
+  b 88 findIPC 5 = b 87 findIPC ! &
+  1 b 10 :@ b 88 findIPC ! & 0 b 10 :@
+  18 b 4 :@ b 88 findIPC ! & 20 b 4 :@
+  2 b 1 :@ b 88 findIPC ! & 1 b 1 :@
+  256 b 11 :@ b 88 findIPC ! &
+  512 b 11 :@ 4294967295 b 4 :@ b 88 findIPC ! &
+} ::testDirectory
+testDirectory & &testDirectory compileTree testDirectory &
+&inspectDirectory compileTree &prepareDirectory compileTree &readDirectory compileTree
+7 audioDirectory -1 = & 1 audioDirectory -1 = &
+{ k | k audioDirectory } readDirectory &
+dirState 0 @ 5 = & dirState 2 @ 88 = & dirState 3 @ 5 = &
+dirState 4 @ 32 = & dirState 5 @ 64 = &
+{ k | k audioDirectory } readDirectory ! &

@@ -1,0 +1,29 @@
+// No memory-mapped amplifier or display. Only the test guest's ordinary RAM.
+0 8 vector :band
+imageBase 541065216 + 8 + 777600 8 band view &
+6 4 vector :firstState 4 4 vector :gate
+{ | gate 0 @ 9848 = gate 1 @ 16 = & } ::muted
+{ right reg v | reg 24576 = { | v gate 0 :@ } { | v gate 1 :@ } ifelse } ::ampWrite
+{ :done right reg let gate 2 @ :fault |
+  reg 24576 = { | gate 0 @ done<- } if
+  reg 8228 = { | gate 1 @ done<- } if
+  reg 65552 = { | fault 1 = 32768 * done<- } if
+  reg 65680 = { | fault 2 = 2147483648 * done<- } if
+  reg 65688 = { | fault 3 != 2 * done<- } if
+  reg 41943632 = { | fault 4 != done<- } if
+  reg 41943640 = { | fault 5 = done<- } if
+  reg 41943644 = { | fault 6 = done<- } if
+  reg 41944988 = { | fault 7 != 48000 * done<- } if
+  reg 41943676 = { | fault 8 != done<- } if
+  reg 41943672 = { | fault 9 != done<- } if
+  reg 41943932 = { | muted ! done<- } if 0
+} ::ampRead
+{ n let 0 4 vector :shot |
+  gate 3 @ {
+    | n afterglow
+    imageBase 268435456 + n 259200 * + 64800 4 shot view
+    0 64799 { i | picture i @ shot i :@ } for
+    metrics 0 @ 1 + metrics 0 :@
+    band present4 &
+  } { | gate 2 @ 10 != } ifelse
+} ::sceneReady

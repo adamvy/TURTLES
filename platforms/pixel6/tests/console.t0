@@ -1,5 +1,5 @@
 { s expected code let 64 1 vector :rx 64 1 vector :tx |
-  s rx putText rx tx s len consoleLine
+  s rx putText rx tx s len consoleFlags 0 @ ()
   tx 9 @ code = tx 12 tx 8 @ bytes$ expected =$ &
 } ::expect
 " 3 :labN" prompt 0 expect &

@@ -1,0 +1,19 @@
+// mailbox-wc.c wc_mbox_send_data(NULL) only posts MB_INTGR0.
+// Never change masks, acknowledge other service interrupts or touch shared data.
+{ :fail bell irq let 1 :bit |
+  irq 0 < irq 16 >= | bell len 1 != | bell elementBytes 4 != | { | 0 fail<- } if
+  1 irq { i | bit 2 * :bit } for fence bit bell 0 :@ fence 1
+} ::signalPlayback
+8 8 vector :setupLog
+6 8 vector :responseInfo
+{ buf i | buf i 1 + @ 256 * buf i @ + } ::audio16
+// Record only queue length and the fixed command header. No payload.
+{ h up let h 13 @ h 11 @ mod h 10 @ * :pos 0 :size |
+  h 12 @ h 13 @ - 4294967295 bitAnd 1 = {
+    | fence up pos audio16 :size size responseInfo 0 :@
+    size 8 >= size h 10 @ 8 - <= & {
+      | up pos 8 + @ responseInfo 1 :@ up pos 9 + @ responseInfo 2 :@
+      3 5 { i | up pos 4 + i 2 * + audio16 responseInfo i :@ } for
+    } if
+  } if
+} ::inspectResponse

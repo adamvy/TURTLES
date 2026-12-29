@@ -6,13 +6,15 @@ vm_init:
     adr x1, boot_tree
     str x0, [x1]
     adr x9, vm_start
-    add x0, x9, #native_top
-    mov sp, x0
+    mov x18, #0         // running continuation
+    mov x15, #0         // recycled continuations
     mov x16, #0
+    mov x13, #0
     add x22, x9, #values
-    str xzr, [x22, #-8]
+    stp xzr, xzr, [x22, #-16]
     add x23, x9, #arena
-    add x24, x9, #heap
+    mov x24, #0
+    add x29, x9, #arena_limit
     // Only these two tables have pointer-valued .quads. The generator
     // checks this invariant by assembling again at a second base address.
     adr x0, primitive_table
@@ -21,6 +23,31 @@ vm_init:
     bl vm_fix_table
 
     bl core_init
+    // Private arguments of the binder factory. Neither addresses nor the
+    // seed's instruction pairs are calculated by the host.
+    adr x0, core_op_literal
+    bl value_push
+    adr x0, core_op_define
+    bl value_push
+    adr x0, core_op_define_call
+    bl value_push
+    adr x0, core_op_method
+    bl value_push
+    adr x0, core_dynamic_lookup
+    bl value_push
+    adr x0, reader_source
+    bl t0_eval
+    bl value_pop
+    mov x19, x0
+    bl prim_binary
+    adr x2, compiler_publish
+    stp x0, x1, [x2]
+    mov x0, x19
+    bl push_block
+    mov x0, x19
+    bl runtime_call
+    adr x1, compiler_reader
+    str x16, [x1]
     adr x0, scene_source
     bl t0_eval
     adr x0, throw_pending
@@ -28,7 +55,7 @@ vm_init:
     cbnz x0, vm_failed
     adr x0, vm_start
     add x0, x0, #values
-    add x0, x0, #8
+    add x0, x0, #16
     cmp x22, x0
     b.ne vm_failed
     cmp x16, #1
@@ -51,11 +78,10 @@ prim_stack_address:
 uart_putc:
 newline:
     ret
+fatal_arena:
+    cbnz x24, scratch_abort
 _start:
 fatal_stack:
-fatal_heap:
-fatal_arena:
-fatal_native:
 runtime_error:
 vm_failed:
     mov x0, #0

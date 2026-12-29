@@ -1,0 +1,12 @@
+// Read the five adjacent CSPL logger controls. No reset or acknowledge.
+// Store the initial and latest raw maximum, alarm mask and count of rises.
+{ n read let 1 41943900 read () :peak 0 :flags |
+  0 3 { i |
+    1 41943904 i 4 * + read () { | flags [ 1 2 4 8 ] i @ + :flags } if
+  } for
+  n 0 < { | peak clockTrace 5 :@ } {
+    | peak clockTrace 6 @ > { | clockTrace 8 @ 1 + clockTrace 8 :@ } if
+  } ifelse
+  peak clockTrace 6 :@ flags clockTrace 7 :@
+  flags 0 = peak 16777215 < &
+} ::sampleExcursion

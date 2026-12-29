@@ -1,0 +1,38 @@
+{ let 128 4 vector :ipc 0 4 vector :h 0 1 vector :up 0 1 vector :down
+    28 1 vector :cmd 10 1 vector :src |
+  2696940044 ipc 0 :@ 1 ipc 6 :@ 92 ipc 7 :@ 140 ipc 8 :@
+  1768191329 ipc 35 :@ 1970233199 ipc 36 :@ 1953853556 ipc 37 :@
+  1852793695 ipc 38 :@ 1819243124 ipc 39 :@
+  256 ipc 44 :@ 64 ipc 45 :@ 2 ipc 46 :@ 380 ipc 51 :@ 64 ipc 52 :@ 2 ipc 53 :@
+  ipc h up down controlOpen ! 384 ipc 51 :@ 4294967295 ipc 53 :@
+  ipc h up down controlOpen ! & 2 ipc 53 :@ 99 ipc 40 :@
+  ipc h up down controlOpen ! & 0 ipc 40 :@ ipc h up down controlOpen &
+  cmd 253 1 soundSetup & 4294967295 h 19 :@ 4294967295 h 20 :@ 63 h 21 :@
+  h down cmd 1 controlStep 1 = & h 19 @ 0 = & h 21 @ 0 = &
+  down 64 @ 28 = & down 73 @ 253 = & down 76 @ 206 = &
+  h down cmd 1 controlStep 0 = & h up cmd 0 controlStep 0 = &
+  0 h 20 :@ 1 h 12 :@ 0 35 { i | down i 64 + @ up i :@ } for
+  4 up 0 :@ h up cmd 0 controlStep -1 = & 28 up 0 :@
+  252 up 9 :@ h up cmd 0 controlStep -1 = & 253 up 9 :@
+  1 up 14 :@ h up cmd 0 controlStep -1 = & 0 up 14 :@
+  h 13 @ 0 = & h up cmd 0 controlStep 1 = & h 13 @ 1 = & h 15 @ 1 = &
+  src 254 1 1 soundSource & h down src 1 controlStep 1 = &
+  down 0 @ 10 = & down 12 @ 201 = & down 17 @ 1 = &
+  3 h 18 :@ h down src 1 controlStep -1 = &
+} ::testControl
+testControl &
+&controlOpen compileTree &controlStep compileTree testControl &
+{ let 23 4 vector :h 36 1 vector :up 36 1 vector :down
+    10 1 vector :cmd 0 :bells 0 :waits |
+  36 h 10 :@ 1 h 11 :@ 36 h 17 :@ 1 h 18 :@ 524288 h 8 :@
+  cmd 0 1 1 soundSource
+  h up down cmd 1 { irq | 1 } { | 1 } soundRequest ! & h 19 @ 0 = &
+  h up down cmd 2 { irq | bells 1 + :bells irq 1 = }
+    { | waits 1 + :waits 1 } soundRequest ! &
+  bells 1 = & waits 50 = & h 19 @ 1 = &
+  1 h 20 :@ 0 :bells
+  h up down cmd 2 { irq | bells 1 + :bells
+    0 17 { i | down i @ up i :@ } for 1 h 12 :@ h 19 @ h 20 :@ irq 1 =
+  } { | 0 } soundRequest & bells 2 = & h 13 @ 1 = &
+} ::checkBell
+checkBell & &soundRequest compileTree checkBell &

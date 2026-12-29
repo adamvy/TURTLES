@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eo pipefail
 cd "$(dirname "$0")"
+test -c "${TURTLES_CAMERA:?Select the dedicated phone camera}"
 mode=pads
 if [[ ${1:-} == --active ]]; then mode=active; fi
 if [[ ${1:-} == --power ]]; then mode=power; fi
@@ -43,7 +44,7 @@ python3 giraffe.py --august
         sleep 1
     done
     grep -qF '[18] t0>' "$log" || exit 1
-    ffmpeg -nostdin -loglevel error -f v4l2 -input_format mjpeg -video_size 1920x1080 -i /dev/video0 -t 9 -vf 'crop=750:460:585:406,transpose=2' -an -c:v ffv1 evidence/giraffe-$mode.mkv </dev/null &
+    ffmpeg -nostdin -loglevel error -f v4l2 -input_format mjpeg -video_size 1920x1080 -i "$TURTLES_CAMERA" -t 9 -vf 'crop=750:460:585:406,transpose=2' -an -c:v ffv1 evidence/giraffe-$mode.mkv </dev/null &
     camera=$!
     cmds=(.free .profile .gates .pins .hold .held .phy .osc .auto .route .modes .pads .free .pads '2 meter' '8 meter' .free :quit)
     if [[ $mode == active ]]; then

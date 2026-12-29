@@ -1,0 +1,41 @@
+// Oriole 1 uH, 30 uF. Match cs35l41_boost_config and the lower playback
+// current limits from mixer_paths. This test keeps boost and output off.
+{ :stop right |
+  ampDT right 14 + @ ! { | 0 stop<- } if
+  right 8212 ampRead 1 bitAnd { | 0 stop<- } if
+  right 8216 49 0 chipField ! { | 0 stop<- } if
+  right 18444 3 3 chipField right 14352 65535 18738 chipField &
+  right 14356 65283 29952 chipField &
+  right 14344 127 right { | 22 } { | 18 } ifelse chipField &
+} ::coilSetup
+{ right |
+  right 8216 ampRead 49 bitAnd 0 =
+  right 24576 ampRead 16376 bitAnd 9848 = &
+  right 65552 ampRead 2147713472 bitAnd 0 = &
+  right 65680 ampRead 2147713472 bitAnd 0 = &
+} ::quietCodec
+{ right on |
+  right 64 85 ampWrite right 64 170 ampWrite
+  right 8324 on { | 3087008 } { | 3087011 } ifelse ampWrite
+  right 64 204 ampWrite right 64 51 ampWrite
+} ::powerPatch
+{ :done right mask let 0 :v |
+  0 15 { i |
+    1050 settle ! { | 0 done<- } if
+    right 65552 ampRead :v v 2147713472 bitAnd { | 0 done<- } if
+    v mask bitAnd { | right 65552 mask ampWrite 1 done<- } if
+  } for 0
+} ::powerEvent
+{ :stop right |
+  right quietCodec ! right 8212 ampRead 1 bitAnd | { | 41 stop<- } if
+  right 1 powerPatch
+  right 8212 1 1 chipField ! { | 42 stop<- } if
+  right 16777216 powerEvent ! { | 43 stop<- } if
+  right quietCodec { | 1 } { | 44 } ifelse
+} ::clockPower
+{ right let 1 :ok |
+  right 8212 ampRead 1 bitAnd {
+    | right 8212 1 0 chipField right 8388608 powerEvent & :ok
+  } if
+  right 0 powerPatch ok right 8212 ampRead 1 bitAnd 0 = &
+} ::clockOff

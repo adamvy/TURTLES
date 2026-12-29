@@ -1,0 +1,36 @@
+// Warm the ordinary call path. Two one-byte allocations round to exactly
+// two words, including all allocator overhead, in either execution mode.
+{ let 1 allot :p arenaLeft :free 1 allot :q | q p - 8 = free arenaLeft - 8 = & } ::consecutive
+{ let 128 wordSpace :s |
+  s &consecutive withArena s emptySpace s &consecutive withArena &
+} ::rounding
+rounding & &consecutive compileTree &rounding compileTree rounding &
+
+// A live vector can occupy more than the old half-space reservation.
+{ old new t let old len 1 - :i | old 0 @ new 0 :@ old i @ new i :@ 1 } ::ends
+[ 0 0 [ &arrayShell &ends ] ] :dataTypes
+{ :fail let 4096 wordSpace :src 4096 wordSpace :dst
+    src dst dataTypes copyingArena :heap 1 rootSet :r
+    { let 2400 8 vector :v | 21 v 0 :@ 42 v 2399 :@ v r 0 :@ 2 r 1 :@ 1 } :large
+    { | [ 42 ] r 0 :@ 1 } :small
+    0 :before 0 :n
+    { | n 1000 < } :more { | r heap .collect drop n++ } :step |
+  src large withArena ! { | 0 fail<- } if
+  r heap .collect drop
+  2 src len 1 - { i | -1 src i :@ } for
+  r 0 @ 0 @ 21 = r 0 @ 2399 @ 42 = &
+  dst small withArena & r heap .collect & arenaLeft :before
+  more step while
+  before arenaLeft = & heap .active src = & r 0 @ 0 @ 42 = &
+  src spaceFree 0 > & src spaceUsed 2400 < &
+} ::destinationCheck
+destinationCheck &
+&ends compileTree &traceRoots compileTree &copyingArena compileTree
+&destinationCheck compileTree destinationCheck &
+
+// The collector can enter at a fresh call depth.
+4096 wordSpace 4096 wordSpace lexicalTypes copyingArena :coldHeap
+1 rootSet :pair 42 pair 0 :@ 1 pair 1 :@
+{ n | n { | n 1 - goCold 1 + } { | pair coldHeap .collect } ifelse } ::goCold
+256 goCold 257 = & pair 0 @ 42 = &
+&goCold compileTree 1024 goCold 1025 = &
