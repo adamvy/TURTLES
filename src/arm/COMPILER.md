@@ -1,10 +1,9 @@
-# From T0 blocks to AArch64
+# Reference AArch64 compiler
 
-Run `./demo --offline` for an interactive graphics VM, or `./demo` with the ChatGPT connection. Both boot the same image. The terminal and the intelligence peripheral share the dictionary, value stack, compiler and native entry points. A line received over UART1 can do anything you can do from UART0, including executing arbitrary native instructions in the guest.
-
-## Try it
-
-The graphics image bundles [compiler.t0](compiler.t0) as source. `./demo` and `./demo --offline` load it through `include`. To start with just the interpreter and the graphics words, run `./demo --monitor`. The following session loads the compiler after defining a word.
+For active development, see the [Pixel 6 compiler](../../platforms/pixel6/src/arm/COMPILER.md).
+This document describes the earlier single-word runtime. Its optional
+graphics build bundles [compiler.t0](compiler.t0) and the native installer.
+The example below assumes that build with compiler preloading disabled.
 
 ```t0
 { x | x x * } ::square
@@ -94,25 +93,3 @@ The compiler prints 4 for the position of `+` in the array. Calling `inc` prints
 - The general compiler handles bodies up to 2,048 operations, the range of its indexed loads. Longer bodies keep their existing entry. Very deep or high-numbered locals use the normal handler.
 - The [installer](native.s) accepts 1 to 65,536 unsigned instruction words ending in RET. It copies them to fresh arena memory, synchronizes the instruction cache and publishes the entry. It cannot verify an emitter's correctness. Old code remains allocated until reset.
 - The demo image stores a source span immediately before each definition. Nested definitions share input bytes. `source` returns the original text, including after a late `emit`.
-
-## Afterglow
-
-Run `./demo --afterglow` to boot into the silent 960-frame show. It runs `&afterglow compileTree` after loading the scene definitions. The guest targets 60 Hz and returns to the prompt after about 16 seconds. A running deadline keeps the sequence on time after a late frame. The guest renders every frame in order. Host window presentation can vary. Try `802 afterglow`, `&wave source print$` or `0 960 1 &afterglow runFrames` to replay.
-
-[All four scenes](Afterglow.t0) draw at 180 × 360, with a 720-byte stride. Each pixel covers exactly 4 × 4 physical pixels on a 720 × 1440 panel. QEMU presents an unscaled 180 × 360 guest surface. Use the viewer's zoom controls for a larger window. This is the virtual board with ramfb. A physical PinePhone still needs a board port and a display controller driver.
-
-The animation copies each complete frame to scanout at `0x47200000` on `show`. The interactive VM displays `0x47000000` directly. The [playback loop](playback.s) reclaims the current frame's temporary allocations after checking stack balance. Its lifetime rule is specific to Afterglow. Only numbers persist in scene tables. Passing a callback which saves a new closure, array, string, definition or generated code across frames could leave dangling pointers.
-
-## Reproduce the benchmark
-
-From a checkout containing revision `6e794bb`, run
-
-```sh
-node tools/demo/afterglow.mjs --baseline --runs 3 --capture build/frames
-```
-
-For an extracted source archive, omit `--baseline` to compare the two current paths. Omit `--capture` to time only. The baseline uses the historical boot, VM, stack and primitives with the same portrait code, display, assembler and playback loop. The runner warms all four scenes, times 240 frames per scene without pacing and rotates process order. Each timing includes rendering, presentation and one serial round trip per batch. It excludes boot, compilation and capture. The four times in milliseconds correspond to Daybreak, Transit, Pearl and Horizon. Separate lockstep runs compare every QMP PNG byte for byte. The following command makes a 4× silent phone video from the guest frames.
-
-```sh
-ffmpeg -framerate 60 -i build/frames/f%04d.png -vf scale=720:1440:flags=neighbor -c:v libx264 -crf 15 -pix_fmt yuv420p -movflags +faststart -an build/Afterglow.mp4
-```

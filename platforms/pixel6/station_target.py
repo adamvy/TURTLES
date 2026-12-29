@@ -42,4 +42,3 @@ def station_name(auth=None):
         raise RuntimeError('Invalid station name')
     finally:
         os.close(fd)
-

@@ -108,4 +108,3 @@ def receive(state,first,read):
     data=b''.join(chunks)
     if any(data[size:]): raise ValueError('M3 padding')
     return finish(state,data[:n],data[n:size])
-

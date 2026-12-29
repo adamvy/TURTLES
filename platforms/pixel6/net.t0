@@ -55,4 +55,3 @@
     } { | 0 } ifelse
   } { | 0 } ifelse
 } ::netReply
-

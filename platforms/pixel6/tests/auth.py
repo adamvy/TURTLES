@@ -53,4 +53,3 @@ for bad in (a.RSN,plain+plain,bytes(48),plain[:-8],plain[22:],plain[:29]+b'\1'+p
     except ValueError: pass
     else: raise AssertionError('invalid GTK')
 print('Synthetic M3 integrity, GTK and M4 PASS, fifteen malformed cases rejected')
-

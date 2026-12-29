@@ -7,7 +7,7 @@ for (const format of ['elf', 'bin']) {
   test('QEMU shared REPL from ' + format, {timeout: 15000}, async t => {
     const raw = format === 'bin' ? ',addr=0x40200000,force-raw=on' : '';
     const proc = spawn(process.env.QEMU || 'qemu-system-aarch64', [
-      '-machine', 'virt-8.2', '-cpu', 'cortex-a53', '-accel', 'tcg', '-m', '512M', '-smp', '1',
+      '-machine', process.env.QEMU_MACHINE || 'virt-8.2', '-cpu', 'cortex-a53', '-accel', 'tcg', '-m', '512M', '-smp', '1',
       '-nodefaults', '-nic', 'none', '-display', 'none', '-serial', 'stdio',
       '-device', 'loader,file=build/release/turtles.' + format + ',cpu-num=0' + raw
     ], {stdio: ['pipe', 'pipe', 'inherit']});
